@@ -461,20 +461,47 @@ function analyzeBg(bmp, b) {
   g.drawImage(bmp, x, y, w, h, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h).data;
   let light = 0, dark = 0, n = 0;
-  const L = [0, 0, 0], D = [0, 0, 0];
+  const L = new Uint32Array(768), D = new Uint32Array(768);
   for (let i = 0; i < d.length; i += 4) {
     const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
     n++;
-    if (lum > 200) { light++; L[0] += d[i]; L[1] += d[i + 1]; L[2] += d[i + 2]; }
-    else if (lum < 60) { dark++; D[0] += d[i]; D[1] += d[i + 1]; D[2] += d[i + 2]; }
+    if (lum > 200) { light++; L[d[i]]++; L[256 + d[i + 1]]++; L[512 + d[i + 2]]++; }
+    else if (lum < 60) { dark++; D[d[i]]++; D[256 + d[i + 1]]++; D[512 + d[i + 2]]++; }
   }
   const lf = light / n, df = dark / n;
-  if (lf >= 0.5) { b.kind = 'light'; b.bg = rgb(L, light); b.fg = '#111'; }
-  else if (df >= 0.55) { b.kind = 'dark'; b.bg = rgb(D, dark); b.fg = '#fff'; }
-  else { b.kind = 'art'; b.bg = light > dark ? rgb(L, light || 1) : rgb(D, dark || 1); b.fg = light > dark ? '#111' : '#fff'; }
-  b.pad = pad;
+  if (lf >= 0.5) { b.kind = 'light'; b.bg = med(L, light); b.fg = '#111'; }
+  else if (df >= 0.55) { b.kind = 'dark'; b.bg = med(D, dark); b.fg = '#fff'; }
+  else { b.kind = 'art'; b.bg = light > dark ? med(L, light) : med(D, dark); b.fg = light > dark ? '#111' : '#fff'; }
+  b.pad = b.pl = b.pr = pad;
+  // widen the erased area sideways when that side is plain bubble, to catch dots/dashes the reader skipped
+  if (b.kind !== 'art') {
+    const ext = Math.round(b.lh * 0.9), sw = ext - pad;
+    const plain = sx => {
+      if (sw <= 0 || sx < 0 || sx + sw > bmp.width) return false;
+      const c2 = canvasOf(sw, h), g2 = c2.getContext('2d', {willReadFrequently: true});
+      g2.drawImage(bmp, sx, y, sw, h, 0, 0, sw, h);
+      const e = g2.getImageData(0, 0, sw, h).data;
+      let ok = 0;
+      for (let i = 0; i < e.length; i += 4) {
+        const lum = 0.299 * e[i] + 0.587 * e[i + 1] + 0.114 * e[i + 2];
+        if (b.kind === 'light' ? lum > 200 : lum < 60) ok++;
+      }
+      return ok / (e.length / 4) >= 0.9;
+    };
+    if (plain(Math.round(b.x - ext))) b.pl = ext;
+    if (plain(Math.round(b.x + b.w + pad))) b.pr = ext;
+  }
 }
-const rgb = (a, n) => 'rgb(' + a.map(v => Math.round(v / n)).join(',') + ')';
+// median colour from per-channel histograms, so anti-aliased edges don't tint the fill
+function med(H, n) {
+  const out = [];
+  for (let c = 0; c < 3; c++) {
+    let acc = 0, v = 0;
+    for (; v < 256; v++) { acc += H[c * 256 + v]; if (acc * 2 >= n) break; }
+    out.push(Math.min(v, 255));
+  }
+  return 'rgb(' + out.join(',') + ')';
+}
 
 // ---------- translate ----------
 const cache = new Map();
@@ -523,10 +550,10 @@ async function render(p) {
 
 function drawBubble(g, b, f) {
   const pad = b.pad;
-  const ex = b.x - pad, ey = b.y - pad, ew = b.w + pad * 2, eh = b.h + pad * 2;
+  const ex = b.x - b.pl, ey = b.y - pad, ew = b.w + b.pl + b.pr, eh = b.h + pad * 2;
   g.fillStyle = b.bg;
   if (g.roundRect) { g.beginPath(); g.roundRect(ex, ey, ew, eh, pad); g.fill(); } else g.fillRect(ex, ey, ew, eh);
-  const W = ew + b.lh * 0.6, H = eh - pad * 0.6;
+  const W = b.w + pad * 2 + b.lh * 0.6, H = eh - pad * 0.6;
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
   const words = b.ar.replace(/\s+/g, ' ').trim().split(' ');
   const maxFs = b.lh * 1.2 * S.scale / 100, minFs = Math.max(9, b.lh * 0.5);
