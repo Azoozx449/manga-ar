@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مترجم المانجا</title>
+<meta name="theme-color" content="#14161b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&family=Lalezar&family=Tajawal:wght@500;700;800&family=Comic+Neue:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#14161b;--pan:#1e2129;--line:#2d313b;--ink:#eef0f4;--dim:#9aa1ad;--acc:#ff5a3c;--ok:#3ccf8e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:700}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select,input[type=text],input[type=email],textarea{background:#101217;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;width:100%}
+.w{max-width:900px;margin:0 auto;padding:0 14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:22px 0 10px}
+header h1{font:800 34px/1.05 Tajawal,sans-serif;margin:0}
+header h1 b{color:var(--acc)}
+header p{margin:6px 0 0;color:var(--dim)}
+</style>
+<header class="w">
+<h1>مترجم <b>المانجا</b></h1>
+<p>ارفع الصفحات بالإنجليزي، وتطلع لك بالعربي داخل الفقاعات.</p>
+</header>
+
+<style>
+#drop{display:block;border:2px dashed var(--line);border-radius:18px;padding:26px 16px;text-align:center;background:var(--pan);cursor:pointer;margin-top:10px}
+#drop.on{border-color:var(--acc)}
+#drop strong{display:block;font-size:20px}
+#drop span{color:var(--dim);font-size:14px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.row>*{flex:1 1 auto}
+</style>
+<section class="w">
+<label id="drop" for="file">
+<input id="file" type="file" multiple accept="image/*,.zip,.cbz,.pdf,application/zip,application/pdf">
+<strong>اختر الصفحات</strong>
+<span>صور (JPG / PNG / WEBP) أو ملف ZIP / CBZ / PDF</span>
+</label>
+<div class="row">
+<button id="demo">جرّب صفحة تجريبية</button>
+<button id="zipall" disabled>حفظ الكل ZIP</button>
+<button id="clear" disabled>مسح الكل</button>
+</div>
+</section>
+
+<style>
+details{background:var(--pan);border:1px solid var(--line);border-radius:14px;margin-top:12px;padding:4px 14px}
+summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;padding-bottom:14px}
+.grid label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+.grid .ck{display:flex;align-items:center;gap:10px;color:var(--ink)}
+.ck input{width:22px;height:22px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+</style>
+<section class="w">
+<details id="set">
+<summary>الإعدادات</summary>
+<div class="grid">
+<label>خدمة الترجمة
+<select id="s-tr">
+<option value="g">قوقل (مجاني، بدون حد واضح)</option>
+<option value="mm">MyMemory (مجاني، حد يومي)</option>
+</select></label>
+<label>بريدك لـ MyMemory (اختياري، يرفع الحد اليومي)
+<input id="s-email" type="email" autocomplete="email" placeholder="name@example.com"></label>
+<label>الخط العربي
+<select id="s-font">
+<option value="Cairo">Cairo</option>
+<option value="Lalezar">Lalezar (عريض)</option>
+<option value="Tajawal">Tajawal</option>
+</select></label>
+<label>حجم الخط: <output id="s-sc-v">100%</output>
+<input id="s-scale" type="range" min="60" max="140" step="5" value="100"></label>
+<label class="ck"><input id="s-art" type="checkbox"> ترجم النص اللي فوق الرسم كمان (مو بس الفقاعات)</label>
+</div>
+</details>
+</section>
+
+<style>
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;margin-top:8px}
+#bar[hidden]{display:none}
+#msg{font-size:14px;color:var(--dim)}
+.prog{height:8px;background:var(--pan);border-radius:8px;overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+</style>
+<div id="bar" class="w" hidden>
+<div id="msg"></div>
+<div class="prog"><i id="pbar"></i></div>
+</div>
+
+<style>
+#pages{display:grid;gap:18px;padding-block:10px 60px}
+.pg{margin:0;background:var(--pan);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.pg .im{position:relative;background:#000;min-height:120px}
+.pg img{display:block;width:100%;height:auto;cursor:pointer}
+.pg .st{position:absolute;inset:auto 8px 8px auto;background:rgba(0,0,0,.75);color:#fff;font-size:13px;padding:4px 10px;border-radius:8px}
+.pg .st.ok{background:rgba(20,120,80,.85)}
+.pg .st.err{background:rgba(170,30,30,.9)}
+.pg figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px}
+.pg figcaption .nm{flex:1 1 140px;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
+.pg figcaption button{padding:8px 12px;font-size:14px}
+.empty{color:var(--dim);text-align:center;padding:30px 10px}
+.note{color:var(--dim);font-size:13px;text-align:center;padding:0 10px 30px}
+</style>
+<main class="w">
+<div id="pages"><p class="empty" id="empty">ما فيه صفحات للحين. ارفع فصل أو جرّب الصفحة التجريبية.<br>تقدر تضغط على أي فقاعة بعد الترجمة وتعدّل نصها.</p></div>
+<p class="note">القراءة تصير على جوالك، والنص بس يروح لخدمة الترجمة. أول مرة تحمّل الأداة ملفات القراءة (تقريبًا 5 ميقا) وبعدها تصير أسرع. خلّ الشاشة مفتوحة وقت الترجمة.</p>
+</main>
+
+<style>
+dialog{background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 8px;font-size:20px}
+dialog .src{direction:ltr;text-align:left;background:#101217;border-radius:10px;padding:10px;font-size:15px;color:var(--dim);margin-bottom:10px}
+dialog textarea{min-height:110px}
+</style>
+<dialog id="ed">
+<h2>تعديل الفقاعة</h2>
+<div class="src" id="ed-src"></div>
+<textarea id="ed-ar" dir="rtl"></textarea>
+<div class="row">
+<button class="p" id="ed-save">حفظ</button>
+<button id="ed-re">ترجم من جديد</button>
+<button id="ed-off">رجّع الأصل</button>
+<button id="ed-x">إلغاء</button>
+</div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const LIBS = {
+  zip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfw: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+};
+const FONTS = {Cairo: '800 #px Cairo', Lalezar: '400 #px Lalezar', Tajawal: '800 #px Tajawal'};
+const IMG_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+
+// ---------- settings ----------
+const S = {tr: 'g', email: '', font: 'Cairo', scale: 100, art: false};
+try { Object.assign(S, JSON.parse(localStorage.getItem('mt-set') || '{}')); } catch (e) {}
+const saveS = () => { try { localStorage.setItem('mt-set', JSON.stringify(S)); } catch (e) {} };
+$('s-tr').value = S.tr; $('s-email').value = S.email; $('s-font').value = S.font;
+$('s-scale').value = S.scale; $('s-sc-v').textContent = S.scale + '%'; $('s-art').checked = S.art;
+$('s-tr').onchange = e => { S.tr = e.target.value; saveS(); };
+$('s-email').onchange = e => { S.email = e.target.value.trim(); saveS(); };
+$('s-art').onchange = e => { S.art = e.target.checked; saveS(); };
+$('s-font').onchange = e => { S.font = e.target.value; saveS(); rerenderAll(); };
+$('s-scale').oninput = e => { $('s-sc-v').textContent = e.target.value + '%'; };
+$('s-scale').onchange = e => { S.scale = +e.target.value; saveS(); rerenderAll(); };
+
+// ---------- helpers ----------
+const loaded = {};
+function loadScript(src) {
+  return loaded[src] ||= new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => no(new Error('ما قدرت أحمّل ' + src));
+    document.head.appendChild(s);
+  });
+}
+const natSort = (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const toBlob = (c, type = 'image/jpeg', q = 0.92) => new Promise(r => c.toBlob(r, type, q));
+async function pool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => {
+    while (i < items.length) { const k = i++; await fn(items[k], k); }
+  }));
+}
+function status(t, frac) {
+  $('bar').hidden = false;
+  $('msg').textContent = t;
+  if (frac != null) $('pbar').style.width = Math.round(frac * 100) + '%';
+}
+
+// ---------- state ----------
+const pages = [];
+const jobs = [];
+let running = false, worker = null, wake = null;
+
+// ---------- intake ----------
+$('file').onchange = e => { intake([...e.target.files]); e.target.value = ''; };
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => intake([...e.dataTransfer.files]));
+
+async function intake(files) {
+  const out = [];
+  try {
+    for (const f of files.sort(natSort)) {
+      if (/\.(zip|cbz)$/i.test(f.name) || f.type === 'application/zip') {
+        status('أفك الضغط عن ' + f.name + '…');
+        await loadScript(LIBS.zip);
+        const z = await JSZip.loadAsync(f);
+        const ents = Object.values(z.files).filter(x => !x.dir && IMG_RE.test(x.name) && !/__MACOSX|\/\./.test(x.name)).sort(natSort);
+        for (const x of ents) out.push({name: x.name.split('/').pop(), blob: await x.async('blob')});
+      } else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+        status('أفتح ' + f.name + '…');
+        await loadScript(LIBS.pdf);
+        pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfw;
+        const doc = await pdfjsLib.getDocument({data: await f.arrayBuffer()}).promise;
+        for (let i = 1; i <= doc.numPages; i++) {
+          status('أحوّل صفحات PDF ' + i + ' من ' + doc.numPages, i / doc.numPages);
+          const pg = await doc.getPage(i);
+          const v0 = pg.getViewport({scale: 1});
+          const vp = pg.getViewport({scale: Math.min(3, 1600 / v0.width)});
+          const c = canvasOf(Math.round(vp.width), Math.round(vp.height));
+          await pg.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+          out.push({name: f.name.replace(/\.pdf$/i, '') + '-' + String(i).padStart(3, '0') + '.png', blob: await toBlob(c, 'image/png')});
+        }
+      } else if (f.type.startsWith('image/') || IMG_RE.test(f.name)) {
+        out.push({name: f.name, blob: f});
+      }
+    }
+  } catch (err) {
+    status('صار خطأ وأنا أفتح الملف: ' + err.message, 0);
+    return;
+  }
+  if (!out.length) { status('ما لقيت صور في اللي اخترته.', 0); return; }
+  out.forEach(addPage);
+  run();
+}
+
+function addPage(it) {
+  const p = {id: pages.length, name: it.name, blob: it.blob, bubbles: [], done: false, orig: false};
+  p.origUrl = URL.createObjectURL(it.blob);
+  const fig = document.createElement('figure');
+  fig.className = 'pg';
+  fig.innerHTML = '<div class="im"><img alt=""><span class="st">بالانتظار</span></div><figcaption><span class="nm"></span>' +
+    '<button data-a="orig">الأصل</button><button data-a="save">حفظ</button><button data-a="redo">ترجم من جديد</button></figcaption>';
+  fig.querySelector('.nm').textContent = (pages.length + 1) + ' · ' + it.name;
+  p.img = fig.querySelector('img'); p.st = fig.querySelector('.st'); p.fig = fig;
+  p.img.src = p.origUrl;
+  p.img.onclick = e => openEditor(p, e);
+  fig.querySelector('figcaption').onclick = e => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (a === 'orig') { p.orig = !p.orig; p.img.src = p.orig || !p.url ? p.origUrl : p.url; e.target.textContent = p.orig ? 'المترجم' : 'الأصل'; }
+    if (a === 'save' && p.url) download(p.url, outName(p));
+    if (a === 'redo') { p.done = false; p.bubbles = []; jobs.push(p); run(); }
+  };
+  $('empty').hidden = true;
+  $('pages').appendChild(fig);
+  pages.push(p);
+  jobs.push(p);
+  $('clear').disabled = false;
+}
+const setSt = (p, t, cls) => { p.st.textContent = t; p.st.className = 'st' + (cls ? ' ' + cls : ''); };
+
+// ---------- queue ----------
+async function run() {
+  if (running) return;
+  running = true;
+  try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  let n = 0;
+  while (jobs.length) {
+    const p = jobs.shift();
+    const total = n + jobs.length + 1;
+    try {
+      await processPage(p, (t, f) => status('صفحة ' + (n + 1) + ' من ' + total + ' — ' + t, (n + (f || 0)) / total));
+    } catch (err) {
+      console.error(err);
+      setSt(p, 'خطأ: ' + err.message, 'err');
+    }
+    n++;
+  }
+  status('خلصت ✓  اضغط على أي فقاعة لو تبي تعدّل ترجمتها.', 1);
+  $('zipall').disabled = !pages.some(p => p.url);
+  running = false;
+  try { await wake?.release(); } catch (e) {}
+}
+
+async function getWorker(prog) {
+  if (worker) return worker;
+  prog('أجهّز قارئ النصوص (أول مرة بس)…', 0);
+  worker = await Tesseract.createWorker('eng', 1, {
+    logger: m => { if (m.status === 'recognizing text') prog('أقرأ النص ' + Math.round(m.progress * 100) + '%', m.progress * 0.6); }
+  });
+  await worker.setParameters({tessedit_pageseg_mode: '11', preserve_interword_spaces: '0'});
+  return worker;
+}
+
+// ---------- OCR ----------
+async function processPage(p, prog) {
+  setSt(p, 'أقرأ النص…');
+  const bmp = await createImageBitmap(p.blob);
+  p.w = bmp.width; p.h = bmp.height;
+  const w = await getWorker(prog);
+  const s = Math.max(1, Math.min(2, 1600 / p.w)) * Math.min(1, 2400 / p.w);
+  const ch = Math.floor(2600 / s), ov = Math.min(Math.floor(ch / 4), 400);
+  let lines = [];
+  for (let y0 = 0; y0 < p.h; y0 += ch - ov) {
+    const y1 = Math.min(p.h, y0 + ch);
+    const c = canvasOf(Math.round(p.w * s), Math.round((y1 - y0) * s));
+    const g = c.getContext('2d');
+    g.drawImage(bmp, 0, y0, p.w, y1 - y0, 0, 0, c.width, c.height);
+    const im = g.getImageData(0, 0, c.width, c.height);
+    keepTextOnly(im.data, c.width, c.height, Math.max(60, p.w * 0.07) * s);
+    g.putImageData(im, 0, 0);
+    const {data} = await w.recognize(c, {}, {blocks: true});
+    const lo = y0 === 0 ? 0 : y0 + ov / 2, hi = y1 === p.h ? p.h : y1 - ov / 2;
+    for (const ln of linesOf(data)) {
+      const L = {x: ln.x0 / s, y: ln.y0 / s + y0, w: (ln.x1 - ln.x0) / s, h: (ln.y1 - ln.y0) / s, text: ln.text, conf: ln.conf};
+      const cy = L.y + L.h / 2;
+      if (cy >= lo && cy < hi) lines.push(L);
+    }
+    if (y1 === p.h) break;
+  }
+  prog('أحدد الفقاعات…', 0.62);
+  let bubbles = groupLines(lines).map(b => ({...b, src: cleanText(b.lines.map(l => l.text)), on: true}));
+  bubbles = bubbles.filter(b => /[a-z]{2}/i.test(b.src));
+  for (const b of bubbles) analyzeBg(bmp, b);
+  if (!S.art) bubbles = bubbles.filter(b => b.kind !== 'art');
+  p.bubbles = bubbles;
+  bmp.close && bmp.close();
+  if (!bubbles.length) { setSt(p, 'ما لقيت نص', 'ok'); p.done = true; return; }
+  setSt(p, 'أترجم ' + bubbles.length + ' فقاعة…');
+  let k = 0;
+  await pool(bubbles, 4, async b => {
+    try { b.ar = await translate(b.src); } catch (err) { b.ar = ''; b.err = err.message; }
+    prog('أترجم ' + (++k) + ' من ' + bubbles.length, 0.65 + 0.3 * k / bubbles.length);
+  });
+  const bad = bubbles.filter(b => b.err);
+  if (bad.length === bubbles.length) throw new Error(bad[0].err);
+  await render(p);
+  setSt(p, bad.length ? 'تمت، وفيه ' + bad.length + ' ما انترجمت' : 'تمت ✓ ' + bubbles.length + ' فقاعة', bad.length ? 'err' : 'ok');
+  p.done = true;
+}
+
+// Turn the page black/white and wipe every shape too big to be a letter
+// (bubble outlines, panel borders, long art lines) so the reader only sees text.
+function keepTextOnly(d, w, h, maxG) {
+  const N = w * h, lab = new Int32Array(N);
+  let par = new Int32Array(1024), next = 1;
+  const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const uni = (a, b) => { a = find(a); b = find(b); if (a !== b) { if (a < b) par[b] = a; else par[a] = b; } };
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const o = i * 4;
+    if (0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2] >= 128) continue;
+    const L = x > 0 ? lab[i - 1] : 0;
+    const U = y > 0 ? lab[i - w] : 0;
+    const UL = x > 0 && y > 0 ? lab[i - w - 1] : 0;
+    const UR = x < w - 1 && y > 0 ? lab[i - w + 1] : 0;
+    let m = L || U || UL || UR;
+    if (!m) {
+      if (next >= par.length) { const np = new Int32Array(par.length * 2); np.set(par); par = np; }
+      par[next] = next; m = next++;
+    } else { if (L) uni(m, L); if (U) uni(m, U); if (UL) uni(m, UL); if (UR) uni(m, UR); }
+    lab[i] = m;
+  }
+  const x0 = new Int32Array(next).fill(1e9), y0 = new Int32Array(next).fill(1e9), x1 = new Int32Array(next).fill(-1), y1 = new Int32Array(next).fill(-1);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (!lab[i]) continue;
+    const r = lab[i] = find(lab[i]);
+    if (x < x0[r]) x0[r] = x; if (x > x1[r]) x1[r] = x;
+    if (y < y0[r]) y0[r] = y; if (y > y1[r]) y1[r] = y;
+  }
+  for (let i = 0; i < N; i++) {
+    const r = lab[i], o = i * 4;
+    let v = 255;
+    if (r) {
+      const cw = x1[r] - x0[r] + 1, chh = y1[r] - y0[r] + 1;
+      if (chh <= maxG && cw <= maxG * 4 && !(cw <= 2 && chh <= 2)) v = 0;
+    }
+    d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255;
+  }
+}
+
+function linesOf(data) {
+  const out = [];
+  const paras = (data.blocks || []).flatMap(b => b.paragraphs || []);
+  const lines = paras.length ? paras.flatMap(pa => pa.lines || []) : (data.lines || []);
+  for (const ln of lines) {
+    const words = (ln.words || []).filter(wd => wd.confidence >= 40 && wd.text.trim());
+    if (!words.length) continue;
+    const text = words.map(wd => wd.text).join(' ').replace(/\s+/g, ' ').trim();
+    const letters = (text.match(/[A-Za-z]/g) || []).length;
+    const chars = text.replace(/[\s.,!?'"\u2026\-\u2013\u2014]/g, '').length || 1;
+    const conf = words.reduce((a, wd) => a + wd.confidence, 0) / words.length;
+    if (letters < 2 || letters / chars < 0.6 || conf < 55) continue;
+    const bb = {x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity};
+    for (const wd of words) {
+      bb.x0 = Math.min(bb.x0, wd.bbox.x0); bb.y0 = Math.min(bb.y0, wd.bbox.y0);
+      bb.x1 = Math.max(bb.x1, wd.bbox.x1); bb.y1 = Math.max(bb.y1, wd.bbox.y1);
+    }
+    // a real line of text is about as wide as its letters; huge boxes with 2-3 letters are art
+    const lw = bb.x1 - bb.x0, lh = bb.y1 - bb.y0;
+    if (lh > lw * 1.5 || lw > text.length * lh * 1.6) continue;
+    out.push({...bb, text, conf});
+  }
+  return out;
+}
+
+function groupLines(lines) {
+  const par = lines.map((_, i) => i);
+  const find = i => par[i] === i ? i : (par[i] = find(par[i]));
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const a = lines[i], b = lines[j];
+    const h = Math.max(a.h, b.h);
+    if (h / Math.min(a.h, b.h) > 1.9) continue;
+    const vgap = Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h);
+    const xov = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+    const stacked = vgap < h * 0.85 && vgap > -h * 0.5 && xov > -h * 0.3;
+    const sameRow = vgap <= -h * 0.5 && xov > -h * 1.2;
+    if (stacked || sameRow) par[find(i)] = find(j);
+  }
+  const groups = {};
+  lines.forEach((l, i) => (groups[find(i)] ||= []).push(l));
+  return Object.values(groups).map(ls => {
+    ls.sort((a, b) => (Math.abs(a.y - b.y) < Math.min(a.h, b.h) * 0.5 ? a.x - b.x : a.y - b.y));
+    const x0 = Math.min(...ls.map(l => l.x)), y0 = Math.min(...ls.map(l => l.y));
+    const x1 = Math.max(...ls.map(l => l.x + l.w)), y1 = Math.max(...ls.map(l => l.y + l.h));
+    const lh = ls.reduce((a, l) => a + l.h, 0) / ls.length;
+    return {x: x0, y: y0, w: x1 - x0, h: y1 - y0, lh, lines: ls};
+  });
+}
+
+function cleanText(arr) {
+  let t = '';
+  for (let raw of arr) {
+    const l = raw.replace(/(^|\s)\|(?=\s|$|')/g, '$1I').replace(/[|_~\x60{}<>\[\]]/g, '').trim();
+    if (!l) continue;
+    if (/[A-Za-z]-$/.test(t) && !/--$/.test(t)) t = t.slice(0, -1) + l;
+    else t += (t ? ' ' : '') + l;
+  }
+  t = t.replace(/\s+([,.!?])/g, '$1').replace(/\s+/g, ' ').trim();
+  const letters = t.match(/[A-Za-z]/g) || [];
+  const up = letters.filter(c => c >= 'A' && c <= 'Z').length;
+  if (letters.length && up / letters.length > 0.7) {
+    t = t.toLowerCase()
+      .replace(/(^|[.!?]\s+|\.\.\.\s*)([a-z])/g, (m, a, b) => a + b.toUpperCase())
+      .replace(/\bi\b/g, 'I');
+  }
+  return t;
+}
+
+function analyzeBg(bmp, b) {
+  const pad = Math.round(b.lh * 0.4);
+  const x = Math.max(0, Math.floor(b.x - pad)), y = Math.max(0, Math.floor(b.y - pad));
+  const w = Math.min(bmp.width - x, Math.ceil(b.w + pad * 2)), h = Math.min(bmp.height - y, Math.ceil(b.h + pad * 2));
+  const c = canvasOf(w, h), g = c.getContext('2d', {willReadFrequently: true});
+  g.drawImage(bmp, x, y, w, h, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  let light = 0, dark = 0, n = 0;
+  const L = [0, 0, 0], D = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    n++;
+    if (lum > 200) { light++; L[0] += d[i]; L[1] += d[i + 1]; L[2] += d[i + 2]; }
+    else if (lum < 60) { dark++; D[0] += d[i]; D[1] += d[i + 1]; D[2] += d[i + 2]; }
+  }
+  const lf = light / n, df = dark / n;
+  if (lf >= 0.5) { b.kind = 'light'; b.bg = rgb(L, light); b.fg = '#111'; }
+  else if (df >= 0.55) { b.kind = 'dark'; b.bg = rgb(D, dark); b.fg = '#fff'; }
+  else { b.kind = 'art'; b.bg = light > dark ? rgb(L, light || 1) : rgb(D, dark || 1); b.fg = light > dark ? '#111' : '#fff'; }
+  b.pad = pad;
+}
+const rgb = (a, n) => 'rgb(' + a.map(v => Math.round(v / n)).join(',') + ')';
+
+// ---------- translate ----------
+const cache = new Map();
+const PROV = {
+  async g(t) {
+    const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=' + encodeURIComponent(t));
+    if (!r.ok) throw new Error('قوقل رفض الطلب (' + r.status + ')');
+    const j = await r.json();
+    return j[0].map(s => s[0]).join('');
+  },
+  async mm(t) {
+    const r = await fetch('https://api.mymemory.translated.net/get?langpair=en|ar&q=' + encodeURIComponent(t.slice(0, 480)) + (S.email ? '&de=' + encodeURIComponent(S.email) : ''));
+    const j = await r.json();
+    const out = j.responseData && j.responseData.translatedText;
+    if (String(j.responseStatus) !== '200' || !out || /MYMEMORY WARNING/i.test(out)) throw new Error('MyMemory: انتهى الحد اليومي أو رفض الطلب');
+    return out;
+  }
+};
+async function translate(t) {
+  if (cache.has(t)) return cache.get(t);
+  const order = S.tr === 'mm' ? ['mm', 'g'] : ['g', 'mm'];
+  let last;
+  for (const k of order) {
+    for (let tries = 0; tries < 2; tries++) {
+      try { const out = (await PROV[k](t)).trim(); cache.set(t, out); return out; }
+      catch (err) { last = err; await sleep(600); }
+    }
+  }
+  throw last || new Error('ما انترجم');
+}
+
+// ---------- render ----------
+async function render(p) {
+  const f = FONTS[S.font] || FONTS.Cairo;
+  try { await document.fonts.load(f.replace('#', '40'), 'مرحبا'); } catch (e) {}
+  const bmp = await createImageBitmap(p.blob);
+  const c = canvasOf(bmp.width, bmp.height), g = c.getContext('2d');
+  g.drawImage(bmp, 0, 0);
+  bmp.close && bmp.close();
+  for (const b of p.bubbles) if (b.on && b.ar) drawBubble(g, b, f);
+  const blob = await toBlob(c);
+  if (p.url) URL.revokeObjectURL(p.url);
+  p.url = URL.createObjectURL(blob);
+  if (!p.orig) p.img.src = p.url;
+}
+
+function drawBubble(g, b, f) {
+  const pad = b.pad;
+  const ex = b.x - pad, ey = b.y - pad, ew = b.w + pad * 2, eh = b.h + pad * 2;
+  g.fillStyle = b.bg;
+  if (g.roundRect) { g.beginPath(); g.roundRect(ex, ey, ew, eh, pad); g.fill(); } else g.fillRect(ex, ey, ew, eh);
+  const W = ew + b.lh * 0.6, H = eh - pad * 0.6;
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  const words = b.ar.replace(/\s+/g, ' ').trim().split(' ');
+  const maxFs = b.lh * 1.2 * S.scale / 100, minFs = Math.max(9, b.lh * 0.5);
+  let fs = maxFs, lines;
+  g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (; fs >= minFs; fs -= 0.5) {
+    g.font = f.replace('#', fs.toFixed(1));
+    lines = wrap(g, words, W);
+    const tooWide = lines.some(l => g.measureText(l).width > W);
+    if (!tooWide && lines.length * fs * 1.3 <= H) break;
+  }
+  if (fs < minFs) { fs = minFs; g.font = f.replace('#', fs.toFixed(1)); lines = wrap(g, words, W); }
+  const lh = fs * 1.3;
+  let y = cy - (lines.length * lh) / 2 + lh / 2;
+  g.lineJoin = 'round';
+  g.lineWidth = Math.max(2, fs * 0.2);
+  g.strokeStyle = b.bg;
+  g.fillStyle = b.fg;
+  for (const l of lines) { if (b.kind === 'art') g.strokeText(l, cx, y); g.fillText(l, cx, y); y += lh; }
+}
+
+function wrap(g, words, W) {
+  const out = [];
+  let cur = '';
+  for (const wd of words) {
+    const t = cur ? cur + ' ' + wd : wd;
+    if (cur && g.measureText(t).width > W) { out.push(cur); cur = wd; } else cur = t;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+async function rerenderAll() {
+  if (running) return;
+  const done = pages.filter(p => p.done && p.bubbles.length);
+  for (let i = 0; i < done.length; i++) { status('أعيد رسم الصفحات ' + (i + 1) + ' من ' + done.length, (i + 1) / done.length); await render(done[i]); }
+  if (done.length) status('تم تحديث الخط ✓', 1);
+}
+
+// ---------- editor ----------
+let edP = null, edB = null;
+function openEditor(p, e) {
+  if (!p.done || p.orig) return;
+  const r = p.img.getBoundingClientRect();
+  const x = (e.clientX - r.left) * p.w / r.width, y = (e.clientY - r.top) * p.h / r.height;
+  const b = p.bubbles.find(b => x >= b.x - b.pad * 2 && x <= b.x + b.w + b.pad * 2 && y >= b.y - b.pad * 2 && y <= b.y + b.h + b.pad * 2);
+  if (!b) return;
+  edP = p; edB = b;
+  $('ed-src').textContent = b.src;
+  $('ed-ar').value = b.ar || '';
+  $('ed-off').textContent = b.on ? 'رجّع الأصل' : 'رجّع الترجمة';
+  $('ed').showModal();
+}
+$('ed-x').onclick = () => $('ed').close();
+$('ed-save').onclick = async () => { edB.ar = $('ed-ar').value.trim(); edB.on = true; $('ed').close(); await render(edP); };
+$('ed-off').onclick = async () => { edB.on = !edB.on; $('ed').close(); await render(edP); };
+$('ed-re').onclick = async () => {
+  $('ed-re').disabled = true;
+  try { cache.delete(edB.src); $('ed-ar').value = await translate(edB.src); } catch (err) { $('ed-ar').value = edB.ar || ''; status('ما قدرت أترجم: ' + err.message); }
+  $('ed-re').disabled = false;
+};
+
+// ---------- save ----------
+const outName = p => String(p.id + 1).padStart(3, '0') + '-' + p.name.replace(/\.[^.]+$/, '') + '-ar.jpg';
+function download(url, name) {
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+$('zipall').onclick = async () => {
+  $('zipall').disabled = true;
+  try {
+    await loadScript(LIBS.zip);
+    const z = new JSZip();
+    const ready = pages.filter(p => p.url);
+    for (const p of ready) z.file(outName(p), await (await fetch(p.url)).blob());
+    status('أجهّز ملف ZIP…');
+    const blob = await z.generateAsync({type: 'blob'}, m => status('أجهّز ملف ZIP ' + Math.round(m.percent) + '%', m.percent / 100));
+    download(URL.createObjectURL(blob), 'manga-ar.zip');
+    status('تم ✓ تلقاه في التنزيلات.', 1);
+  } catch (err) { status('ما قدرت أسوي ZIP: ' + err.message); }
+  $('zipall').disabled = false;
+};
+$('clear').onclick = () => {
+  if (running) return;
+  for (const p of pages) { URL.revokeObjectURL(p.origUrl); if (p.url) URL.revokeObjectURL(p.url); p.fig.remove(); }
+  pages.length = 0; jobs.length = 0;
+  $('empty').hidden = false; $('bar').hidden = true;
+  $('zipall').disabled = true; $('clear').disabled = true;
+};
+
+// ---------- demo page ----------
+$('demo').onclick = async () => {
+  try { await document.fonts.load('700 34px "Comic Neue"'); } catch (e) {}
+  const W = 1100, Hh = 1560, c = canvasOf(W, Hh), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh);
+  g.strokeStyle = '#000'; g.lineWidth = 6;
+  const panels = [[30, 30, 1040, 700], [30, 760, 505, 770], [565, 760, 505, 770]];
+  panels.forEach(r => g.strokeRect(...r));
+  g.strokeStyle = '#555'; g.lineWidth = 3;
+  for (let i = 0; i < 26; i++) { g.beginPath(); g.moveTo(60 + i * 38, 700); g.lineTo(300 + i * 30, 430 + (i % 5) * 18); g.stroke(); }
+  g.beginPath(); g.arc(820, 480, 160, 0, 7); g.stroke();
+  g.beginPath(); g.arc(280, 1250, 140, 0, 7); g.stroke();
+  g.beginPath(); g.arc(820, 1300, 120, 0, 7); g.stroke();
+  const bub = (x, y, rx, ry, lines) => {
+    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 4;
+    g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#000'; g.font = '700 34px "Comic Neue", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    lines.forEach((l, i) => g.fillText(l, x, y + (i - (lines.length - 1) / 2) * 40));
+  };
+  bub(300, 190, 230, 120, ['WHERE DO YOU THINK', "YOU'RE GOING?"]);
+  bub(760, 230, 250, 150, ['I TOLD YOU ALREADY.', "I'M LEAVING THIS", 'TOWN TONIGHT!']);
+  bub(282, 930, 210, 120, ['WAIT! AT LEAST', 'TAKE THIS WITH', 'YOU.']);
+  bub(818, 940, 190, 90, ['THANK YOU...']);
+  intake([new File([await toBlob(c, 'image/png')], 'demo-page.png', {type: 'image/png'})]);
+};
+}
+</script>
+</body>
+</html>
