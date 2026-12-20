@@ -17,66 +17,86 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,system
 button,select,input,textarea{font:inherit;color:inherit}
 button{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:700}
 button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.danger{border-color:#a33;color:#ff8a80}
 button:disabled{opacity:.45}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 select,input[type=text],input[type=email],textarea{background:#101217;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;width:100%}
 .w{max-width:900px;margin:0 auto;padding:0 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.row>*{flex:1 1 auto}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{padding:22px 0 10px}
-header h1{font:800 34px/1.05 Tajawal,sans-serif;margin:0}
+header{padding:18px 0 6px;display:flex;align-items:center;gap:10px}
+header h1{font:800 30px/1.05 Tajawal,sans-serif;margin:0;flex:1}
 header h1 b{color:var(--acc)}
-header p{margin:6px 0 0;color:var(--dim)}
+#back{flex:none;padding:8px 14px}
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+#msg{font-size:14px;color:var(--dim)}
+.prog{height:8px;background:var(--pan);border-radius:8px;overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
 </style>
 <header class="w">
+<button id="back" hidden>→ المكتبة</button>
 <h1>مترجم <b>المانجا</b></h1>
-<p>ارفع الصفحات بالإنجليزي، وتطلع لك بالعربي داخل الفقاعات.</p>
 </header>
+<div id="bar" class="w" hidden>
+<div id="msg"></div>
+<div class="prog"><i id="pbar"></i></div>
+</div>
 
+<!-- ================= LIBRARY VIEW ================= -->
 <style>
-#drop{display:block;border:2px dashed var(--line);border-radius:18px;padding:26px 16px;text-align:center;background:var(--pan);cursor:pointer;margin-top:10px}
+#drop{display:block;border:2px dashed var(--line);border-radius:18px;padding:22px 16px;text-align:center;background:var(--pan);cursor:pointer;margin-top:8px}
 #drop.on{border-color:var(--acc)}
 #drop strong{display:block;font-size:20px}
 #drop span{color:var(--dim);font-size:14px}
 #file{position:absolute;opacity:0;width:1px;height:1px}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.row>*{flex:1 1 auto}
-</style>
-<section class="w">
-<label id="drop" for="file">
-<input id="file" type="file" multiple accept="image/*,.zip,.cbz,.pdf,application/zip,application/pdf">
-<strong>اختر الصفحات</strong>
-<span>صور (JPG / PNG / WEBP) أو ملف ZIP / CBZ / PDF</span>
-</label>
-<div class="row">
-<button id="demo">جرّب صفحة تجريبية</button>
-<button id="zipall" disabled>حفظ الكل ZIP</button>
-<button id="clear" disabled>مسح الكل</button>
-</div>
-</section>
-
-<style>
-details{background:var(--pan);border:1px solid var(--line);border-radius:14px;margin-top:12px;padding:4px 14px}
-summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+h2.sec{font-size:20px;margin:26px 0 8px}
+.chs{display:grid;gap:8px}
+.ch{display:flex;align-items:center;gap:10px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:8px}
+.ch .cv{width:54px;height:72px;border-radius:8px;object-fit:cover;background:#000;flex:none}
+.ch .tx{flex:1;cursor:pointer}
+.ch .tx b{display:block;font-size:16px}
+.ch .tx small{color:var(--dim);font-size:13px}
+.ch .tx small.ok{color:var(--ok)}
+.ch .tx small.run{color:var(--acc)}
+.ch .more{flex:none;padding:6px 12px;min-height:44px}
+details.ser{background:transparent;border:0;margin:0 0 10px;padding:0}
+details.ser>summary{cursor:pointer;font-weight:800;font-size:18px;padding:8px 0;min-height:44px;list-style-position:inside}
+details.ser>summary small{color:var(--dim);font-weight:500;font-size:14px}
+details.set{background:var(--pan);border:1px solid var(--line);border-radius:14px;margin-top:12px;padding:4px 14px}
+details.set summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;padding-bottom:14px}
 .grid label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
-.grid .ck{display:flex;align-items:center;gap:10px;color:var(--ink)}
-.ck input{width:22px;height:22px}
+.ck{display:flex!important;align-items:center;gap:10px;color:var(--ink)!important;font-size:15px!important}
+.ck input{width:22px;height:22px;flex:none}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:6px 12px 10px;margin:0}
+legend{font-size:14px;color:var(--dim);padding:0 6px}
 input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.empty{color:var(--dim);text-align:center;padding:20px 10px}
+.note{color:var(--dim);font-size:13px;text-align:center;padding:10px 10px 30px}
 </style>
-<section class="w">
-<details id="set">
+<main id="v-lib" class="w">
+<label id="drop" for="file">
+<input id="file" type="file" multiple accept="image/*,.zip,.cbz,.pdf,application/zip,application/pdf">
+<strong>ترجم فصل جديد</strong>
+<span>صور (JPG / PNG / WEBP) أو ملف ZIP / CBZ / PDF</span>
+</label>
+<div class="row"><button id="demo">جرّب صفحة تجريبية</button></div>
+
+<details class="set">
 <summary>الإعدادات</summary>
 <div class="grid">
-<label>خدمة الترجمة
-<select id="s-tr">
-<option value="g">قوقل (مجاني، بدون حد واضح)</option>
-<option value="mm">MyMemory (مجاني، حد يومي)</option>
-</select></label>
+<fieldset>
+<legend>خدمات الترجمة اللي تشتغل مع بعض</legend>
+<label class="ck"><input type="checkbox" id="pv-g"> قوقل (الأفضل بين المجانية)</label>
+<label class="ck"><input type="checkbox" id="pv-mm"> MyMemory (أضعف، وله حد يومي)</label>
+</fieldset>
 <label>بريدك لـ MyMemory (اختياري، يرفع الحد اليومي)
 <input id="s-email" type="email" autocomplete="email" placeholder="name@example.com"></label>
 <label>الخط العربي
@@ -90,22 +110,28 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <label class="ck"><input id="s-art" type="checkbox"> ترجم النص اللي فوق الرسم كمان (مو بس الفقاعات)</label>
 </div>
 </details>
+
+<section id="recent-s" hidden>
+<h2 class="sec">آخر الأعمال</h2>
+<div class="chs" id="recent"></div>
 </section>
-
-<style>
-#bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;margin-top:8px}
-#bar[hidden]{display:none}
-#msg{font-size:14px;color:var(--dim)}
-.prog{height:8px;background:var(--pan);border-radius:8px;overflow:hidden;margin-top:6px}
-.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
-</style>
-<div id="bar" class="w" hidden>
-<div id="msg"></div>
-<div class="prog"><i id="pbar"></i></div>
+<section>
+<h2 class="sec">المكتبة</h2>
+<div id="lib"><p class="empty">المكتبة فاضية. أي فصل تترجمه ينحفظ هنا تلقائيًا.</p></div>
+</section>
+<div class="row">
+<button id="bk-out">نسخة احتياطية للمكتبة</button>
+<button id="bk-in">استرجاع نسخة</button>
+<input id="bk-file" type="file" accept=".zip,application/zip" hidden>
 </div>
+<p class="note" id="usage"></p>
+</main>
 
+<!-- ================= CHAPTER VIEW ================= -->
 <style>
-#pages{display:grid;gap:18px;padding-block:10px 60px}
+#v-ch h2{font-size:22px;margin:6px 0 0}
+#v-ch .sub{color:var(--dim);font-size:14px}
+#pages{display:grid;gap:18px;padding-block:12px 60px}
 .pg{margin:0;background:var(--pan);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .pg .im{position:relative;background:#000;min-height:120px}
 .pg img{display:block;width:100%;height:auto;cursor:pointer}
@@ -115,23 +141,48 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .pg figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px}
 .pg figcaption .nm{flex:1 1 140px;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
 .pg figcaption button{padding:8px 12px;font-size:14px}
-.empty{color:var(--dim);text-align:center;padding:30px 10px}
-.note{color:var(--dim);font-size:13px;text-align:center;padding:0 10px 30px}
 </style>
-<main class="w">
-<div id="pages"><p class="empty" id="empty">ما فيه صفحات للحين. ارفع فصل أو جرّب الصفحة التجريبية.<br>تقدر تضغط على أي فقاعة بعد الترجمة وتعدّل نصها.</p></div>
-<p class="note">القراءة تصير على جوالك، والنص بس يروح لخدمة الترجمة. أول مرة تحمّل الأداة ملفات القراءة (تقريبًا 5 ميقا) وبعدها تصير أسرع. خلّ الشاشة مفتوحة وقت الترجمة.</p>
+<main id="v-ch" class="w" hidden>
+<h2 id="ch-title"></h2>
+<div class="sub" id="ch-sub"></div>
+<div class="row">
+<button id="ch-zip">حفظ الفصل ZIP</button>
+<button id="ch-more">خيارات الفصل</button>
+</div>
+<div id="pages"></div>
 </main>
 
+<!-- ================= DIALOGS ================= -->
 <style>
 dialog{background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(560px,94vw)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog h2{margin:0 0 8px;font-size:20px}
+dialog h3{margin:0 0 10px;font-size:20px}
+dialog label{display:grid;gap:4px;font-size:14px;color:var(--dim);margin-bottom:10px}
 dialog .src{direction:ltr;text-align:left;background:#101217;border-radius:10px;padding:10px;font-size:15px;color:var(--dim);margin-bottom:10px}
 dialog textarea{min-height:110px}
+.col{display:grid;gap:8px}
 </style>
+<dialog id="nm">
+<h3 id="nm-h">وش اسم الفصل؟</h3>
+<label>اسم المانجا<input id="nm-s" type="text" list="ser-list" autocomplete="off"></label>
+<label>رقم الفصل<input id="nm-c" type="text" inputmode="decimal" autocomplete="off"></label>
+<datalist id="ser-list"></datalist>
+<div class="row"><button class="p" id="nm-ok">ابدأ</button><button id="nm-x">إلغاء</button></div>
+</dialog>
+
+<dialog id="act">
+<h3 id="act-h"></h3>
+<div class="col">
+<button id="act-open">افتح الفصل</button>
+<button id="act-ren">غيّر الاسم أو الرقم</button>
+<button id="act-redo">ترجم الفصل كامل من جديد</button>
+<button id="act-del" class="danger">احذف الفصل</button>
+<button id="act-x">إغلاق</button>
+</div>
+</dialog>
+
 <dialog id="ed">
-<h2>تعديل الفقاعة</h2>
+<h3>تعديل الفقاعة</h3>
 <div class="src" id="ed-src"></div>
 <textarea id="ed-ar" dir="rtl"></textarea>
 <div class="row">
@@ -153,26 +204,36 @@ const LIBS = {
 };
 const FONTS = {Cairo: '800 #px Cairo', Lalezar: '400 #px Lalezar', Tajawal: '800 #px Tajawal'};
 const IMG_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+const CONC = {g: 3, mm: 2};
 
 // ---------- settings ----------
-const S = {tr: 'g', email: '', font: 'Cairo', scale: 100, art: false};
+const S = {provs: ['g'], email: '', font: 'Cairo', scale: 100, art: false};
 try { Object.assign(S, JSON.parse(localStorage.getItem('mt-set') || '{}')); } catch (e) {}
+if (!Array.isArray(S.provs) || !S.provs.length) S.provs = ['g'];
 const saveS = () => { try { localStorage.setItem('mt-set', JSON.stringify(S)); } catch (e) {} };
-$('s-tr').value = S.tr; $('s-email').value = S.email; $('s-font').value = S.font;
+$('pv-g').checked = S.provs.includes('g'); $('pv-mm').checked = S.provs.includes('mm');
+const provChange = () => {
+  const p = [];
+  if ($('pv-g').checked) p.push('g');
+  if ($('pv-mm').checked) p.push('mm');
+  if (!p.length) { $('pv-g').checked = true; p.push('g'); }
+  S.provs = p; saveS();
+};
+$('pv-g').onchange = provChange; $('pv-mm').onchange = provChange;
+$('s-email').value = S.email; $('s-font').value = S.font;
 $('s-scale').value = S.scale; $('s-sc-v').textContent = S.scale + '%'; $('s-art').checked = S.art;
-$('s-tr').onchange = e => { S.tr = e.target.value; saveS(); };
 $('s-email').onchange = e => { S.email = e.target.value.trim(); saveS(); };
 $('s-art').onchange = e => { S.art = e.target.checked; saveS(); };
-$('s-font').onchange = e => { S.font = e.target.value; saveS(); rerenderAll(); };
+$('s-font').onchange = e => { S.font = e.target.value; saveS(); rerenderOpen(); };
 $('s-scale').oninput = e => { $('s-sc-v').textContent = e.target.value + '%'; };
-$('s-scale').onchange = e => { S.scale = +e.target.value; saveS(); rerenderAll(); };
+$('s-scale').onchange = e => { S.scale = +e.target.value; saveS(); rerenderOpen(); };
 
 // ---------- helpers ----------
 const loaded = {};
 function loadScript(src) {
   return loaded[src] ||= new Promise((ok, no) => {
     const s = document.createElement('script');
-    s.src = src; s.onload = ok; s.onerror = () => no(new Error('ما قدرت أحمّل ' + src));
+    s.src = src; s.onload = ok; s.onerror = () => { delete loaded[src]; no(new Error('ما قدرت أحمّل ملف مطلوب، تأكد من النت')); };
     document.head.appendChild(s);
   });
 }
@@ -180,22 +241,185 @@ const natSort = (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const toBlob = (c, type = 'image/jpeg', q = 0.92) => new Promise(r => c.toBlob(r, type, q));
-async function pool(items, n, fn) {
-  let i = 0;
-  await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => {
-    while (i < items.length) { const k = i++; await fn(items[k], k); }
-  }));
-}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function status(t, frac) {
   $('bar').hidden = false;
   $('msg').textContent = t;
   if (frac != null) $('pbar').style.width = Math.round(frac * 100) + '%';
 }
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const chName = c => (c.series || 'بدون اسم') + (c.chap ? ' · فصل ' + c.chap : '');
+const safe = s => String(s).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'manga';
 
-// ---------- state ----------
-const pages = [];
-const jobs = [];
-let running = false, worker = null, wake = null;
+// ---------- database (stays on this phone) ----------
+const DB = (() => {
+  let dbp;
+  const open = () => dbp ||= new Promise((ok, no) => {
+    const r = indexedDB.open('manga-ar', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('chapters', {keyPath: 'id'});
+      d.createObjectStore('pages', {keyPath: 'id'}).createIndex('ch', 'ch');
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+  const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const tx = async (store, mode, fn) => {
+    const d = await open();
+    return new Promise((ok, no) => {
+      const t = d.transaction(store, mode);
+      let res;
+      Promise.resolve(fn(t.objectStore(store))).then(v => { res = v; });
+      t.oncomplete = () => ok(res);
+      t.onerror = () => no(t.error);
+      t.onabort = () => no(t.error || new Error('تعذر الحفظ'));
+    });
+  };
+  return {
+    put: (s, v) => tx(s, 'readwrite', st => { st.put(v); }),
+    get: (s, k) => tx(s, 'readonly', st => req(st.get(k))),
+    all: s => tx(s, 'readonly', st => req(st.getAll())),
+    pagesOf: ch => tx('pages', 'readonly', st => req(st.index('ch').getAll(ch))),
+    delChapter: async ch => {
+      await tx('pages', 'readwrite', async st => { (await req(st.index('ch').getAllKeys(ch))).forEach(k => st.delete(k)); });
+      await tx('chapters', 'readwrite', st => { st.delete(ch); });
+    }
+  };
+})();
+try { navigator.storage?.persist?.(); } catch (e) {}
+
+// ---------- views & routing (phone back button works) ----------
+let openCh = null;          // id of chapter on screen
+const figs = new Map();     // page id -> {fig, img, st, url}
+function route() {
+  const m = location.hash.match(/^#ch-(.+)$/);
+  if (m) showChapter(m[1]); else showLibrary();
+}
+addEventListener('hashchange', route);
+$('back').onclick = () => { if (history.length > 1 && location.hash) history.back(); else location.hash = ''; };
+
+async function showLibrary() {
+  openCh = null;
+  clearPages();
+  $('v-ch').hidden = true; $('v-lib').hidden = false; $('back').hidden = true;
+  await drawLibrary();
+}
+
+let covers = [];
+async function drawLibrary() {
+  covers.forEach(u => URL.revokeObjectURL(u)); covers = [];
+  const chs = await DB.all('chapters');
+  $('ser-list').innerHTML = '';
+  const bySer = {};
+  for (const c of chs) (bySer[c.series || 'بدون اسم'] ||= []).push(c);
+  Object.keys(bySer).forEach(s => { const o = document.createElement('option'); o.value = s; $('ser-list').appendChild(o); });
+  const recent = chs.slice().sort((a, b) => b.updated - a.updated).slice(0, 4);
+  $('recent-s').hidden = !recent.length;
+  $('recent').innerHTML = '';
+  recent.forEach(c => $('recent').appendChild(chRow(c, true)));
+  const lib = $('lib');
+  lib.innerHTML = '';
+  if (!chs.length) { lib.innerHTML = '<p class="empty">المكتبة فاضية. أي فصل تترجمه ينحفظ هنا تلقائيًا.</p>'; }
+  const sers = Object.keys(bySer).sort((a, b) => Math.max(...bySer[b].map(c => c.updated)) - Math.max(...bySer[a].map(c => c.updated)));
+  for (const s of sers) {
+    const d = document.createElement('details');
+    d.className = 'ser';
+    const sm = document.createElement('summary');
+    sm.textContent = s + ' ';
+    const n = document.createElement('small'); n.textContent = '(' + bySer[s].length + ' فصل)'; sm.appendChild(n);
+    d.appendChild(sm);
+    const box = document.createElement('div'); box.className = 'chs';
+    bySer[s].sort((a, b) => String(a.chap).localeCompare(String(b.chap), undefined, {numeric: true})).forEach(c => box.appendChild(chRow(c, false)));
+    d.appendChild(box);
+    lib.appendChild(d);
+  }
+  try {
+    const e = await navigator.storage.estimate();
+    $('usage').textContent = 'المساحة المستخدمة على جوالك: ' + (e.usage / 1048576).toFixed(0) + ' ميقا. المكتبة محفوظة في كروم، فلو مسحت بيانات الموقع تنمسح معها، خذ نسخة احتياطية كل فترة.';
+  } catch (e) {}
+}
+
+function chRow(c, full) {
+  const r = document.createElement('div');
+  r.className = 'ch';
+  const img = document.createElement('img'); img.className = 'cv'; img.alt = '';
+  if (c.cover) { const u = URL.createObjectURL(c.cover); covers.push(u); img.src = u; }
+  const tx = document.createElement('div'); tx.className = 'tx';
+  const b = document.createElement('b'); b.textContent = full ? chName(c) : 'فصل ' + (c.chap || '؟');
+  const sm = document.createElement('small');
+  const busy = queue.some(q => q.ch === c.id) || current.has(c.id);
+  if (c.done >= c.total) { sm.textContent = c.total + ' صفحة · تمت ✓'; sm.className = 'ok'; }
+  else { sm.textContent = c.done + ' من ' + c.total + ' صفحة' + (busy ? ' · يترجم الحين…' : ' · ناقص'); sm.className = busy ? 'run' : ''; }
+  tx.append(b, sm);
+  tx.onclick = () => { location.hash = 'ch-' + c.id; };
+  img.onclick = tx.onclick;
+  const more = document.createElement('button'); more.className = 'more'; more.textContent = '⋯'; more.setAttribute('aria-label', 'خيارات الفصل');
+  more.onclick = () => openActions(c.id);
+  r.append(img, tx, more);
+  return r;
+}
+
+function clearPages() {
+  for (const f of figs.values()) if (f.url) URL.revokeObjectURL(f.url);
+  figs.clear();
+  $('pages').innerHTML = '';
+}
+
+async function showChapter(id) {
+  const c = await DB.get('chapters', id);
+  if (!c) { location.hash = ''; return; }
+  openCh = id;
+  clearPages();
+  $('v-lib').hidden = true; $('v-ch').hidden = false; $('back').hidden = false;
+  scrollTo(0, 0);
+  updateChHead(c);
+  const ps = (await DB.pagesOf(id)).sort((a, b) => a.idx - b.idx);
+  if (openCh !== id) return;
+  for (const p of ps) addFig(p);
+}
+function updateChHead(c) {
+  $('ch-title').textContent = chName(c);
+  $('ch-sub').textContent = c.done >= c.total ? c.total + ' صفحة · تمت ✓ · اضغط على أي فقاعة تعدّل ترجمتها' : c.done + ' من ' + c.total + ' صفحة جاهزة';
+}
+
+function addFig(p) {
+  const fig = document.createElement('figure');
+  fig.className = 'pg';
+  fig.innerHTML = '<div class="im"><img alt=""><span class="st"></span></div><figcaption><span class="nm"></span>' +
+    '<button data-a="orig">الأصل</button><button data-a="save">حفظ</button><button data-a="redo">ترجم من جديد</button></figcaption>';
+  fig.querySelector('.nm').textContent = (p.idx + 1) + ' · ' + p.name;
+  const f = {fig, img: fig.querySelector('img'), st: fig.querySelector('.st'), url: null, orig: false};
+  figs.set(p.id, f);
+  paintFig(p);
+  f.img.onclick = e => openEditor(p.id, e);
+  fig.querySelector('figcaption').onclick = async e => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (!a) return;
+    const cur = await DB.get('pages', p.id);
+    if (!cur) return;
+    if (a === 'orig') { f.orig = !f.orig; e.target.textContent = f.orig ? 'المترجم' : 'الأصل'; paintFig(cur); }
+    if (a === 'save' && cur.out) download(cur.out, outName(cur));
+    if (a === 'redo') redoPages([cur]);
+  };
+  $('pages').appendChild(fig);
+}
+function paintFig(p) {
+  const f = figs.get(p.id);
+  if (!f) return;
+  if (f.url) URL.revokeObjectURL(f.url);
+  f.url = URL.createObjectURL(!f.orig && p.out ? p.out : p.orig);
+  f.img.src = f.url;
+  const run = current.has(p.id);
+  f.st.textContent = p.done ? (p.err ? 'تمت، وفيه فقاعات ما انترجمت' : 'تمت ✓ ' + (p.bubbles ? p.bubbles.length : 0) + ' فقاعة') : p.err ? 'خطأ: ' + p.err : run ? (current.get(p.id) || 'يشتغل…') : 'بالانتظار';
+  f.st.className = 'st' + (p.done && !p.err ? ' ok' : p.err ? ' err' : '');
+}
+const outName = p => String(p.idx + 1).padStart(3, '0') + '-ar.jpg';
 
 // ---------- intake ----------
 $('file').onchange = e => { intake([...e.target.files]); e.target.value = ''; };
@@ -204,17 +428,27 @@ const drop = $('drop');
 ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
 drop.addEventListener('drop', e => intake([...e.dataTransfer.files]));
 
-async function intake(files) {
+function guessName(n) {
+  n = n.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = n.match(/^(.*?)[\s\-–.#]*(?:vol(?:ume)?\.?\s*\d+[\s\-–.]*)?(?:ch(?:apter)?|ep(?:isode)?|الفصل|فصل)?[\s.#\-]*(\d+(?:\.\d+)?)$/i);
+  if (m && m[1].trim()) return {series: m[1].replace(/[\s\-–.]+$/, '').trim(), chap: m[2]};
+  return {series: n, chap: ''};
+}
+
+async function intake(files, preset) {
   const out = [];
+  let guess = preset || null;
   try {
     for (const f of files.sort(natSort)) {
       if (/\.(zip|cbz)$/i.test(f.name) || f.type === 'application/zip') {
+        guess ||= guessName(f.name);
         status('أفك الضغط عن ' + f.name + '…');
         await loadScript(LIBS.zip);
         const z = await JSZip.loadAsync(f);
         const ents = Object.values(z.files).filter(x => !x.dir && IMG_RE.test(x.name) && !/__MACOSX|\/\./.test(x.name)).sort(natSort);
         for (const x of ents) out.push({name: x.name.split('/').pop(), blob: await x.async('blob')});
       } else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+        guess ||= guessName(f.name);
         status('أفتح ' + f.name + '…');
         await loadScript(LIBS.pdf);
         pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfw;
@@ -226,7 +460,7 @@ async function intake(files) {
           const vp = pg.getViewport({scale: Math.min(3, 1600 / v0.width)});
           const c = canvasOf(Math.round(vp.width), Math.round(vp.height));
           await pg.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
-          out.push({name: f.name.replace(/\.pdf$/i, '') + '-' + String(i).padStart(3, '0') + '.png', blob: await toBlob(c, 'image/png')});
+          out.push({name: 'p' + String(i).padStart(3, '0') + '.jpg', blob: await toBlob(c, 'image/jpeg', 0.92)});
         }
       } else if (f.type.startsWith('image/') || IMG_RE.test(f.name)) {
         out.push({name: f.name, blob: f});
@@ -237,72 +471,114 @@ async function intake(files) {
     return;
   }
   if (!out.length) { status('ما لقيت صور في اللي اخترته.', 0); return; }
-  out.forEach(addPage);
+  if (!guess) {
+    // loose images: suggest the newest series and its next chapter
+    const chs = (await DB.all('chapters')).sort((a, b) => b.updated - a.updated);
+    const last = chs[0];
+    const n = last && parseFloat(last.chap);
+    guess = last ? {series: last.series, chap: isNaN(n) ? '' : String(Math.floor(n) + 1)} : {series: '', chap: '1'};
+  }
+  const name = preset ? guess : await askName(guess, 'وش اسم الفصل؟');
+  if (!name) { $('bar').hidden = true; return; }
+  const id = uid(), now = Date.now();
+  const ch = {id, series: name.series || 'بدون اسم', chap: name.chap, created: now, updated: now, total: out.length, done: 0, cover: out[0].blob};
+  await DB.put('chapters', ch);
+  for (let i = 0; i < out.length; i++) await DB.put('pages', {id: id + ':' + i, ch: id, idx: i, name: out[i].name, orig: out[i].blob, out: null, bubbles: null, done: false, err: null});
+  location.hash = 'ch-' + id;
+  enqueue(id);
+}
+
+function askName(g, title) {
+  return new Promise(res => {
+    $('nm-h').textContent = title;
+    $('nm-s').value = g.series || ''; $('nm-c').value = g.chap || '';
+    const d = $('nm');
+    const done = v => { d.close(); $('nm-ok').onclick = $('nm-x').onclick = d.oncancel = null; res(v); };
+    $('nm-ok').onclick = () => done({series: $('nm-s').value.trim(), chap: $('nm-c').value.trim()});
+    $('nm-x').onclick = () => done(null);
+    d.oncancel = () => done(null);
+    d.showModal();
+  });
+}
+
+// ---------- queue: read next page while the current one translates ----------
+const queue = [];           // {ch, id}
+const current = new Map();  // page id -> status text ; chapter id -> true
+let running = false, worker = null, wake = null, jobTotal = 0, jobDone = 0;
+
+async function enqueue(chId) {
+  const ps = (await DB.pagesOf(chId)).filter(p => !p.done).sort((a, b) => a.idx - b.idx);
+  for (const p of ps) if (!queue.some(q => q.id === p.id) && !current.has(p.id)) { queue.push({ch: chId, id: p.id}); jobTotal++; }
   run();
 }
 
-function addPage(it) {
-  const p = {id: pages.length, name: it.name, blob: it.blob, bubbles: [], done: false, orig: false};
-  p.origUrl = URL.createObjectURL(it.blob);
-  const fig = document.createElement('figure');
-  fig.className = 'pg';
-  fig.innerHTML = '<div class="im"><img alt=""><span class="st">بالانتظار</span></div><figcaption><span class="nm"></span>' +
-    '<button data-a="orig">الأصل</button><button data-a="save">حفظ</button><button data-a="redo">ترجم من جديد</button></figcaption>';
-  fig.querySelector('.nm').textContent = (pages.length + 1) + ' · ' + it.name;
-  p.img = fig.querySelector('img'); p.st = fig.querySelector('.st'); p.fig = fig;
-  p.img.src = p.origUrl;
-  p.img.onclick = e => openEditor(p, e);
-  fig.querySelector('figcaption').onclick = e => {
-    const a = e.target.dataset && e.target.dataset.a;
-    if (a === 'orig') { p.orig = !p.orig; p.img.src = p.orig || !p.url ? p.origUrl : p.url; e.target.textContent = p.orig ? 'المترجم' : 'الأصل'; }
-    if (a === 'save' && p.url) download(p.url, outName(p));
-    if (a === 'redo') { p.done = false; p.bubbles = []; jobs.push(p); run(); }
-  };
-  $('empty').hidden = true;
-  $('pages').appendChild(fig);
-  pages.push(p);
-  jobs.push(p);
-  $('clear').disabled = false;
+function setPageSt(p, t) {
+  current.set(p.id, t);
+  const f = figs.get(p.id);
+  if (f) { f.st.textContent = t; f.st.className = 'st'; }
 }
-const setSt = (p, t, cls) => { p.st.textContent = t; p.st.className = 'st' + (cls ? ' ' + cls : ''); };
 
-// ---------- queue ----------
 async function run() {
   if (running) return;
   running = true;
   try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
-  let n = 0;
-  while (jobs.length) {
-    const p = jobs.shift();
-    const total = n + jobs.length + 1;
+  const inflight = new Set();
+  while (queue.length) {
+    const job = queue.shift();
+    const p = await DB.get('pages', job.id);
+    if (!p) { jobDone++; continue; }
+    current.set(job.ch, true);
+    const prog = (t, f) => status('صفحة ' + (jobDone + 1) + ' من ' + jobTotal + ' — ' + t, (jobDone + (f || 0)) / jobTotal);
     try {
-      await processPage(p, (t, f) => status('صفحة ' + (n + 1) + ' من ' + total + ' — ' + t, (n + (f || 0)) / total));
+      setPageSt(p, 'أقرأ النص…');
+      await ocrPage(p, prog);
     } catch (err) {
       console.error(err);
-      setSt(p, 'خطأ: ' + err.message, 'err');
+      p.err = err.message; await savePage(p); current.delete(p.id); jobDone++;
+      continue;
     }
-    n++;
+    const t = finishPage(p).catch(err => { console.error(err); p.err = err.message; return savePage(p); })
+      .finally(() => { inflight.delete(t); current.delete(p.id); jobDone++; status('خلصت ' + jobDone + ' من ' + jobTotal + ' صفحة', jobDone / jobTotal); });
+    inflight.add(t);
+    while (inflight.size >= 2) await Promise.race(inflight);
   }
-  status('خلصت ✓  اضغط على أي فقاعة لو تبي تعدّل ترجمتها.', 1);
-  $('zipall').disabled = !pages.some(p => p.url);
+  await Promise.all(inflight);
+  current.clear();
+  status('خلصت ✓  كل شي محفوظ في المكتبة.', 1);
+  jobTotal = jobDone = 0;
   running = false;
   try { await wake?.release(); } catch (e) {}
+  if (!openCh) drawLibrary();
+  else { const c = await DB.get('chapters', openCh); if (c) updateChHead(c); }
+}
+
+async function savePage(p) {
+  const c = await DB.get('chapters', p.ch);
+  if (!c) return;                          // chapter was deleted meanwhile
+  const wasDone = p._wasDone;
+  delete p._wasDone;
+  await DB.put('pages', p);
+  if (p.done && !wasDone) c.done = Math.min(c.total, c.done + 1);
+  c.updated = Date.now();
+  await DB.put('chapters', c);
+  if (openCh === p.ch) { paintFig(p); updateChHead(c); }
 }
 
 async function getWorker(prog) {
   if (worker) return worker;
   prog('أجهّز قارئ النصوص (أول مرة بس)…', 0);
   worker = await Tesseract.createWorker('eng', 1, {
-    logger: m => { if (m.status === 'recognizing text') prog('أقرأ النص ' + Math.round(m.progress * 100) + '%', m.progress * 0.6); }
+    logger: m => { if (m.status === 'recognizing text' && curProg) curProg('أقرأ النص ' + Math.round(m.progress * 100) + '%', m.progress * 0.5); }
   });
   await worker.setParameters({tessedit_pageseg_mode: '11', preserve_interword_spaces: '0'});
   return worker;
 }
+let curProg = null;
 
 // ---------- OCR ----------
-async function processPage(p, prog) {
-  setSt(p, 'أقرأ النص…');
-  const bmp = await createImageBitmap(p.blob);
+async function ocrPage(p, prog) {
+  curProg = prog;
+  const bmp = await createImageBitmap(p.orig);
   p.w = bmp.width; p.h = bmp.height;
   const w = await getWorker(prog);
   const s = Math.max(1, Math.min(2, 1600 / p.w)) * Math.min(1, 2400 / p.w);
@@ -311,7 +587,7 @@ async function processPage(p, prog) {
   for (let y0 = 0; y0 < p.h; y0 += ch - ov) {
     const y1 = Math.min(p.h, y0 + ch);
     const c = canvasOf(Math.round(p.w * s), Math.round((y1 - y0) * s));
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', {willReadFrequently: true});
     g.drawImage(bmp, 0, y0, p.w, y1 - y0, 0, 0, c.width, c.height);
     const im = g.getImageData(0, 0, c.width, c.height);
     keepTextOnly(im.data, c.width, c.height, Math.max(60, p.w * 0.07) * s);
@@ -325,25 +601,29 @@ async function processPage(p, prog) {
     }
     if (y1 === p.h) break;
   }
-  prog('أحدد الفقاعات…', 0.62);
-  let bubbles = groupLines(lines).map(b => ({...b, src: cleanText(b.lines.map(l => l.text)), on: true}));
+  curProg = null;
+  let bubbles = groupLines(lines).map(b => ({x: b.x, y: b.y, w: b.w, h: b.h, lh: b.lh, src: cleanText(b.lines.map(l => l.text)), on: true}));
   bubbles = bubbles.filter(b => /[a-z]{2}/i.test(b.src));
   for (const b of bubbles) analyzeBg(bmp, b);
   if (!S.art) bubbles = bubbles.filter(b => b.kind !== 'art');
-  p.bubbles = bubbles;
   bmp.close && bmp.close();
-  if (!bubbles.length) { setSt(p, 'ما لقيت نص', 'ok'); p.done = true; return; }
-  setSt(p, 'أترجم ' + bubbles.length + ' فقاعة…');
-  let k = 0;
-  await pool(bubbles, 4, async b => {
-    try { b.ar = await translate(b.src); } catch (err) { b.ar = ''; b.err = err.message; }
-    prog('أترجم ' + (++k) + ' من ' + bubbles.length, 0.65 + 0.3 * k / bubbles.length);
-  });
-  const bad = bubbles.filter(b => b.err);
-  if (bad.length === bubbles.length) throw new Error(bad[0].err);
-  await render(p);
-  setSt(p, bad.length ? 'تمت، وفيه ' + bad.length + ' ما انترجمت' : 'تمت ✓ ' + bubbles.length + ' فقاعة', bad.length ? 'err' : 'ok');
+  p.bubbles = bubbles;
+}
+
+async function finishPage(p) {
+  p._wasDone = p.done;
+  if (p.bubbles.length) {
+    setPageSt(p, 'أترجم ' + p.bubbles.length + ' فقاعة…');
+    await translateAll(p.bubbles);
+    const bad = p.bubbles.filter(b => b.err);
+    if (bad.length === p.bubbles.length) throw new Error(bad[0].err);
+    p.err = bad.length ? bad.length + ' فقاعة ما انترجمت' : null;
+    p.out = await render(p);
+  } else {
+    p.out = null; p.err = null;
+  }
   p.done = true;
+  await savePage(p);
 }
 
 // Turn the page black/white and wipe every shape too big to be a letter
@@ -503,7 +783,7 @@ function med(H, n) {
   return 'rgb(' + out.join(',') + ')';
 }
 
-// ---------- translate ----------
+// ---------- translate: one shared line of bubbles, every chosen service pulls from it ----------
 const cache = new Map();
 const PROV = {
   async g(t) {
@@ -520,37 +800,53 @@ const PROV = {
     return out;
   }
 };
-async function translate(t) {
-  if (cache.has(t)) return cache.get(t);
-  const order = S.tr === 'mm' ? ['mm', 'g'] : ['g', 'mm'];
-  let last;
-  for (const k of order) {
-    for (let tries = 0; tries < 2; tries++) {
-      try { const out = (await PROV[k](t)).trim(); cache.set(t, out); return out; }
-      catch (err) { last = err; await sleep(600); }
+async function translateAll(items, provs = S.provs) {
+  const q = items.filter(b => !b.ar || b.err);
+  q.forEach(b => { b.tries = 0; });
+  const one = async k => {
+    let streak = 0;
+    while (q.length) {
+      const b = q.shift();
+      if (cache.has(b.src)) { b.ar = cache.get(b.src); b.err = null; continue; }
+      try {
+        b.ar = (await PROV[k](b.src)).trim(); b.err = null; b.by = k;
+        cache.set(b.src, b.ar); streak = 0;
+      } catch (err) {
+        b.err = err.message; b.tries++;
+        if (b.tries < 3) q.push(b);
+        if (++streak >= 3) return;      // this service is down for now; the others carry on
+        await sleep(800 * streak);
+      }
     }
-  }
-  throw last || new Error('ما انترجم');
+  };
+  const ws = [];
+  for (const k of provs) if (PROV[k]) for (let i = 0; i < (CONC[k] || 1); i++) ws.push(one(k));
+  await Promise.all(ws);
+  items.forEach(b => { delete b.tries; if (!b.ar && !b.err) b.err = 'ما انترجم'; });
+}
+async function translateOne(t) {
+  const b = {src: t};
+  cache.delete(t);
+  await translateAll([b], [...S.provs, ...['g', 'mm'].filter(k => !S.provs.includes(k))]);
+  if (b.err) throw new Error(b.err);
+  return b.ar;
 }
 
 // ---------- render ----------
 async function render(p) {
   const f = FONTS[S.font] || FONTS.Cairo;
   try { await document.fonts.load(f.replace('#', '40'), 'مرحبا'); } catch (e) {}
-  const bmp = await createImageBitmap(p.blob);
+  const bmp = await createImageBitmap(p.orig);
   const c = canvasOf(bmp.width, bmp.height), g = c.getContext('2d');
   g.drawImage(bmp, 0, 0);
   bmp.close && bmp.close();
   for (const b of p.bubbles) if (b.on && b.ar) drawBubble(g, b, f);
-  const blob = await toBlob(c);
-  if (p.url) URL.revokeObjectURL(p.url);
-  p.url = URL.createObjectURL(blob);
-  if (!p.orig) p.img.src = p.url;
+  return toBlob(c);
 }
 
 function drawBubble(g, b, f) {
-  const pad = b.pad;
-  const ex = b.x - b.pl, ey = b.y - pad, ew = b.w + b.pl + b.pr, eh = b.h + pad * 2;
+  const pad = b.pad, pl = b.pl ?? pad, pr = b.pr ?? pad;
+  const ex = b.x - pl, ey = b.y - pad, ew = b.w + pl + pr, eh = b.h + pad * 2;
   g.fillStyle = b.bg;
   if (g.roundRect) { g.beginPath(); g.roundRect(ex, ey, ew, eh, pad); g.fill(); } else g.fillRect(ex, ey, ew, eh);
   const W = b.w + pad * 2 + b.lh * 0.6, H = eh - pad * 0.6;
@@ -586,19 +882,41 @@ function wrap(g, words, W) {
   return out;
 }
 
-async function rerenderAll() {
-  if (running) return;
-  const done = pages.filter(p => p.done && p.bubbles.length);
-  for (let i = 0; i < done.length; i++) { status('أعيد رسم الصفحات ' + (i + 1) + ' من ' + done.length, (i + 1) / done.length); await render(done[i]); }
-  if (done.length) status('تم تحديث الخط ✓', 1);
+async function rerenderOpen() {
+  if (!openCh) return;
+  const id = openCh;
+  const ps = (await DB.pagesOf(id)).filter(p => p.done && p.bubbles && p.bubbles.length);
+  for (let i = 0; i < ps.length; i++) {
+    if (openCh !== id) return;
+    status('أعيد رسم الصفحات بالخط الجديد ' + (i + 1) + ' من ' + ps.length, (i + 1) / ps.length);
+    ps[i].out = await render(ps[i]);
+    ps[i]._wasDone = true;
+    await savePage(ps[i]);
+  }
+  if (ps.length) status('تم تحديث الخط ✓', 1);
 }
 
-// ---------- editor ----------
+async function redoPages(ps) {
+  for (const p of ps) {
+    const c = await DB.get('chapters', p.ch);
+    if (p.done && c) { c.done = Math.max(0, c.done - 1); await DB.put('chapters', c); }
+    Object.assign(p, {done: false, out: null, bubbles: null, err: null});
+    await DB.put('pages', p);
+    if (openCh === p.ch) paintFig(p);
+  }
+  if (ps.length) enqueue(ps[0].ch);
+}
+
+// ---------- bubble editor ----------
 let edP = null, edB = null;
-function openEditor(p, e) {
-  if (!p.done || p.orig) return;
-  const r = p.img.getBoundingClientRect();
-  const x = (e.clientX - r.left) * p.w / r.width, y = (e.clientY - r.top) * p.h / r.height;
+async function openEditor(pid, e) {
+  const f = figs.get(pid);
+  if (!f || f.orig) return;
+  const p = await DB.get('pages', pid);
+  if (!p || !p.done || !p.bubbles) return;
+  const r = f.img.getBoundingClientRect();
+  const bmpW = f.img.naturalWidth, bmpH = f.img.naturalHeight;
+  const x = (e.clientX - r.left) * bmpW / r.width, y = (e.clientY - r.top) * bmpH / r.height;
   const b = p.bubbles.find(b => x >= b.x - b.pad * 2 && x <= b.x + b.w + b.pad * 2 && y >= b.y - b.pad * 2 && y <= b.y + b.h + b.pad * 2);
   if (!b) return;
   edP = p; edB = b;
@@ -607,42 +925,122 @@ function openEditor(p, e) {
   $('ed-off').textContent = b.on ? 'رجّع الأصل' : 'رجّع الترجمة';
   $('ed').showModal();
 }
+const saveEdit = async () => { edP.out = await render(edP); edP._wasDone = true; await savePage(edP); };
 $('ed-x').onclick = () => $('ed').close();
-$('ed-save').onclick = async () => { edB.ar = $('ed-ar').value.trim(); edB.on = true; $('ed').close(); await render(edP); };
-$('ed-off').onclick = async () => { edB.on = !edB.on; $('ed').close(); await render(edP); };
+$('ed-save').onclick = async () => { edB.ar = $('ed-ar').value.trim(); edB.err = null; edB.on = true; $('ed').close(); await saveEdit(); };
+$('ed-off').onclick = async () => { edB.on = !edB.on; $('ed').close(); await saveEdit(); };
 $('ed-re').onclick = async () => {
   $('ed-re').disabled = true;
-  try { cache.delete(edB.src); $('ed-ar').value = await translate(edB.src); } catch (err) { $('ed-ar').value = edB.ar || ''; status('ما قدرت أترجم: ' + err.message); }
+  try { $('ed-ar').value = await translateOne(edB.src); } catch (err) { status('ما قدرت أترجم: ' + err.message); }
   $('ed-re').disabled = false;
 };
 
-// ---------- save ----------
-const outName = p => String(p.id + 1).padStart(3, '0') + '-' + p.name.replace(/\.[^.]+$/, '') + '-ar.jpg';
-function download(url, name) {
-  const a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
+// ---------- chapter actions ----------
+let actId = null;
+async function openActions(id) {
+  const c = await DB.get('chapters', id);
+  if (!c) return;
+  actId = id;
+  $('act-h').textContent = chName(c);
+  $('act-del').textContent = 'احذف الفصل';
+  $('act-del').dataset.sure = '';
+  $('act-open').hidden = openCh === id;
+  $('act').showModal();
 }
-$('zipall').onclick = async () => {
-  $('zipall').disabled = true;
+$('ch-more').onclick = () => openCh && openActions(openCh);
+$('act-x').onclick = () => $('act').close();
+$('act-open').onclick = () => { $('act').close(); location.hash = 'ch-' + actId; };
+$('act-ren').onclick = async () => {
+  $('act').close();
+  const c = await DB.get('chapters', actId);
+  const n = await askName(c, 'غيّر الاسم');
+  if (!n) return;
+  c.series = n.series || 'بدون اسم'; c.chap = n.chap; c.updated = Date.now();
+  await DB.put('chapters', c);
+  if (openCh === c.id) updateChHead(c); else drawLibrary();
+};
+$('act-redo').onclick = async () => {
+  $('act').close();
+  const ps = (await DB.pagesOf(actId)).sort((a, b) => a.idx - b.idx);
+  await redoPages(ps);
+  if (!openCh) drawLibrary();
+};
+$('act-del').onclick = async () => {
+  const btn = $('act-del');
+  if (!btn.dataset.sure) { btn.dataset.sure = '1'; btn.textContent = 'متأكد؟ اضغط مرة ثانية للحذف'; return; }
+  $('act').close();
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].ch === actId) { queue.splice(i, 1); jobTotal--; }
+  await DB.delChapter(actId);
+  if (openCh === actId) location.hash = ''; else drawLibrary();
+};
+
+// ---------- zip / backup ----------
+$('ch-zip').onclick = async () => {
+  if (!openCh) return;
+  $('ch-zip').disabled = true;
+  try {
+    await loadScript(LIBS.zip);
+    const c = await DB.get('chapters', openCh);
+    const ps = (await DB.pagesOf(openCh)).sort((a, b) => a.idx - b.idx);
+    const z = new JSZip();
+    for (const p of ps) z.file(outName(p), p.out || p.orig);
+    const blob = await z.generateAsync({type: 'blob'}, m => status('أجهّز ملف ZIP ' + Math.round(m.percent) + '%', m.percent / 100));
+    download(blob, safe(chName(c)) + '.zip');
+    status('تم ✓ تلقاه في التنزيلات.', 1);
+  } catch (err) { status('ما قدرت أسوي ZIP: ' + err.message); }
+  $('ch-zip').disabled = false;
+};
+
+$('bk-out').onclick = async () => {
+  $('bk-out').disabled = true;
   try {
     await loadScript(LIBS.zip);
     const z = new JSZip();
-    const ready = pages.filter(p => p.url);
-    for (const p of ready) z.file(outName(p), await (await fetch(p.url)).blob());
-    status('أجهّز ملف ZIP…');
-    const blob = await z.generateAsync({type: 'blob'}, m => status('أجهّز ملف ZIP ' + Math.round(m.percent) + '%', m.percent / 100));
-    download(URL.createObjectURL(blob), 'manga-ar.zip');
-    status('تم ✓ تلقاه في التنزيلات.', 1);
-  } catch (err) { status('ما قدرت أسوي ZIP: ' + err.message); }
-  $('zipall').disabled = false;
+    const chs = await DB.all('chapters');
+    const meta = {v: 1, chapters: [], pages: []};
+    for (const c of chs) {
+      const {cover, ...rest} = c;
+      meta.chapters.push(rest);
+      if (cover) z.file('cover/' + c.id, cover);
+      const ps = await DB.pagesOf(c.id);
+      for (const p of ps) {
+        const {orig, out, ...m} = p;
+        meta.pages.push(m);
+        z.file('orig/' + p.id.replace(':', '_'), orig);
+        if (out) z.file('out/' + p.id.replace(':', '_'), out);
+      }
+    }
+    z.file('library.json', JSON.stringify(meta));
+    const blob = await z.generateAsync({type: 'blob'}, m => status('أجهّز النسخة الاحتياطية ' + Math.round(m.percent) + '%', m.percent / 100));
+    download(blob, 'manga-ar-backup-' + new Date().toLocaleDateString('en-CA') + '.zip');
+    status('تم ✓ النسخة الاحتياطية في التنزيلات.', 1);
+  } catch (err) { status('ما قدرت أسوي النسخة: ' + err.message); }
+  $('bk-out').disabled = false;
 };
-$('clear').onclick = () => {
-  if (running) return;
-  for (const p of pages) { URL.revokeObjectURL(p.origUrl); if (p.url) URL.revokeObjectURL(p.url); p.fig.remove(); }
-  pages.length = 0; jobs.length = 0;
-  $('empty').hidden = false; $('bar').hidden = true;
-  $('zipall').disabled = true; $('clear').disabled = true;
+$('bk-in').onclick = () => $('bk-file').click();
+$('bk-file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    await loadScript(LIBS.zip);
+    status('أسترجع المكتبة…', 0);
+    const z = await JSZip.loadAsync(f);
+    const meta = JSON.parse(await z.file('library.json').async('string'));
+    for (const c of meta.chapters) {
+      const cv = z.file('cover/' + c.id);
+      await DB.put('chapters', {...c, cover: cv ? await cv.async('blob') : null});
+    }
+    let i = 0;
+    for (const p of meta.pages) {
+      const k = p.id.replace(':', '_');
+      const o = z.file('orig/' + k), u = z.file('out/' + k);
+      if (!o) continue;
+      await DB.put('pages', {...p, orig: await o.async('blob'), out: u ? await u.async('blob') : null});
+      status('أسترجع المكتبة ' + (++i) + ' من ' + meta.pages.length, i / meta.pages.length);
+    }
+    status('تم ✓ رجعت المكتبة.', 1);
+    drawLibrary();
+  } catch (err) { status('هذا الملف مو نسخة احتياطية صالحة: ' + err.message, 0); }
 };
 
 // ---------- demo page ----------
@@ -668,8 +1066,17 @@ $('demo').onclick = async () => {
   bub(760, 230, 250, 150, ['I TOLD YOU ALREADY.', "I'M LEAVING THIS", 'TOWN TONIGHT!']);
   bub(282, 930, 210, 120, ['WAIT! AT LEAST', 'TAKE THIS WITH', 'YOU.']);
   bub(818, 940, 190, 90, ['THANK YOU...']);
-  intake([new File([await toBlob(c, 'image/png')], 'demo-page.png', {type: 'image/png'})]);
+  intake([new File([await toBlob(c, 'image/png')], 'demo-page.png', {type: 'image/png'})], {series: 'صفحة تجريبية', chap: '1'});
 };
+
+// ---------- start: open the right view and finish anything left half-done ----------
+(async () => {
+  route();
+  try {
+    const chs = await DB.all('chapters');
+    for (const c of chs.sort((a, b) => a.created - b.created)) if (c.done < c.total) await enqueue(c.id);
+  } catch (e) { status('المتصفح ما سمح بالحفظ المحلي: ' + e.message); }
+})();
 }
 </script>
 </body>
