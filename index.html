@@ -638,7 +638,7 @@ async function ocrPage(p, w) {
     if (y1 === p.h) break;
   }
   let bubbles = groupLines(lines).map(b => ({x: b.x, y: b.y, w: b.w, h: b.h, lh: b.lh, src: cleanText(b.lines.map(l => l.text)), on: true}));
-  bubbles = bubbles.filter(b => /[a-z]{2}/i.test(b.src));
+  bubbles = dedupe(bubbles.filter(b => /[a-z]{2}/i.test(b.src)));
   for (const b of bubbles) analyzeBg(bmp, b);
   if (!S.art) bubbles = bubbles.filter(b => b.kind !== 'art');
   bmp.close && bmp.close();
@@ -684,11 +684,24 @@ async function ocrPageCJK(p, lane) {
     }
     if (y1 === p.h) break;
   }
-  let bubbles = found;
+  let bubbles = dedupe(found);
   for (const b of bubbles) analyzeBg(bmp, b);
   if (!S.art) bubbles = bubbles.filter(b => b.kind !== 'art');
   bmp.close && bmp.close();
   p.bubbles = bubbles;
+}
+// a piece of text read twice (once alone, once inside a bigger block) would be drawn twice: keep the bigger read
+function dedupe(bs) {
+  bs = bs.slice().sort((a, b) => b.src.length - a.src.length || b.w * b.h - a.w * a.h);
+  const out = [];
+  for (const b of bs) {
+    const hit = out.some(o => {
+      const ix = Math.min(o.x + o.w, b.x + b.w) - Math.max(o.x, b.x), iy = Math.min(o.y + o.h, b.y + b.h) - Math.max(o.y, b.y);
+      return ix > 0 && iy > 0 && ix * iy > 0.3 * Math.min(o.w * o.h, b.w * b.h);
+    });
+    if (!hit) out.push(b);
+  }
+  return out;
 }
 // join pieces that sit closer than ~half a letter apart; a block is one bubble's worth of text
 function blocksOf(comps, f) {
