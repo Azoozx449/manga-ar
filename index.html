@@ -530,7 +530,7 @@ function addFig(p) {
     if (!cur) return;
     if (a === 'orig') { f.orig = !f.orig; e.target.textContent = f.orig ? 'المترجم' : 'الأصل'; paintFig(cur); }
     if (a === 'save' && cur.out) download(cur.out, outName(cur));
-    if (a === 'redo') redoPages([cur]);
+    if (a === 'redo') { redoPages([cur], true); status('ترجمة هذي الصفحة صارت أول شي في الدور ✓'); }
     if (a === 'del') {
       if (!e.target.dataset.sure) { e.target.dataset.sure = '1'; e.target.textContent = 'متأكد؟'; return; }
       await delPage(cur); fig.remove(); if (f.url) URL.revokeObjectURL(f.url); figs.delete(p.id);
@@ -1419,9 +1419,16 @@ async function rerenderOpen() {
   if (ps.length) status('تم تحديث الخط ✓', 1);
 }
 
-async function redoPages(ps) {
+// front: the pages jump ahead of everything waiting (used by a page's own "translate again" button)
+async function redoPages(ps, front) {
   await locked(() => redoNow(ps));
-  if (ps.length) enqueue(ps[0].ch);
+  if (!ps.length) return;
+  await enqueue(ps[0].ch);
+  if (front) {
+    const ids = new Set(ps.map(p => p.id));
+    const mine = queue.filter(q => ids.has(q.id)), rest = queue.filter(q => !ids.has(q.id));
+    queue.length = 0; queue.push(...mine, ...rest);
+  }
 }
 async function redoNow(ps) {
   for (const p of ps) {
