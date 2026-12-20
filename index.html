@@ -95,8 +95,16 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <fieldset>
 <legend>خدمات الترجمة اللي تشتغل مع بعض</legend>
 <label class="ck"><input type="checkbox" id="pv-g"> قوقل (الأفضل بين المجانية)</label>
+<label class="ck"><input type="checkbox" id="pv-g2"> قوقل 2 (نفس الجودة، خط ثاني يسرّع)</label>
+<label class="ck"><input type="checkbox" id="pv-mint"> MinT من ويكيبيديا (متوسطة، يحذف علامات الترقيم)</label>
 <label class="ck"><input type="checkbox" id="pv-mm"> MyMemory (أضعف، وله حد يومي)</label>
 </fieldset>
+<label>كم صفحة تنقرأ في نفس الوقت
+<select id="s-readers">
+<option value="1">1 (للجوالات الضعيفة)</option>
+<option value="2">2 (الافتراضي)</option>
+<option value="3">3 (أسرع، يحتاج ذاكرة أكثر)</option>
+</select></label>
 <label>بريدك لـ MyMemory (اختياري، يرفع الحد اليومي)
 <input id="s-email" type="email" autocomplete="email" placeholder="name@example.com"></label>
 <label>الخط العربي
@@ -204,22 +212,23 @@ const LIBS = {
 };
 const FONTS = {Cairo: '800 #px Cairo', Lalezar: '400 #px Lalezar', Tajawal: '800 #px Tajawal'};
 const IMG_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
-const CONC = {g: 3, mm: 2};
+const CONC = {g: 3, g2: 3, mint: 2, mm: 2};
+const PKEYS = ['g', 'g2', 'mint', 'mm'];
 
 // ---------- settings ----------
-const S = {provs: ['g'], email: '', font: 'Cairo', scale: 100, art: false};
+const S = {provs: ['g', 'g2'], readers: 2, email: '', font: 'Cairo', scale: 100, art: false};
 try { Object.assign(S, JSON.parse(localStorage.getItem('mt-set') || '{}')); } catch (e) {}
-if (!Array.isArray(S.provs) || !S.provs.length) S.provs = ['g'];
+if (!Array.isArray(S.provs) || !S.provs.length) S.provs = ['g', 'g2'];
 const saveS = () => { try { localStorage.setItem('mt-set', JSON.stringify(S)); } catch (e) {} };
-$('pv-g').checked = S.provs.includes('g'); $('pv-mm').checked = S.provs.includes('mm');
+PKEYS.forEach(k => { $('pv-' + k).checked = S.provs.includes(k); });
 const provChange = () => {
-  const p = [];
-  if ($('pv-g').checked) p.push('g');
-  if ($('pv-mm').checked) p.push('mm');
+  const p = PKEYS.filter(k => $('pv-' + k).checked);
   if (!p.length) { $('pv-g').checked = true; p.push('g'); }
-  S.provs = p; saveS();
+  S.provs = p; saveS(); pump();
 };
-$('pv-g').onchange = provChange; $('pv-mm').onchange = provChange;
+PKEYS.forEach(k => { $('pv-' + k).onchange = provChange; });
+$('s-readers').value = String(S.readers);
+$('s-readers').onchange = e => { S.readers = +e.target.value; saveS(); };
 $('s-email').value = S.email; $('s-font').value = S.font;
 $('s-scale').value = S.scale; $('s-sc-v').textContent = S.scale + '%'; $('s-art').checked = S.art;
 $('s-email').onchange = e => { S.email = e.target.value.trim(); saveS(); };
@@ -501,10 +510,12 @@ function askName(g, title) {
   });
 }
 
-// ---------- queue: read next page while the current one translates ----------
+// ---------- queue: pages are read one after another without stopping; each page is ----------
+// ---------- translated as soon as its text is ready, while reading carries on ----------
 const queue = [];           // {ch, id}
 const current = new Map();  // page id -> status text ; chapter id -> true
-let running = false, worker = null, wake = null, jobTotal = 0, jobDone = 0;
+let running = false, wake = null, jobTotal = 0, readDone = 0, jobDone = 0;
+const workers = [];
 
 async function enqueue(chId) {
   const ps = (await DB.pagesOf(chId)).filter(p => !p.done).sort((a, b) => a.idx - b.idx);
@@ -517,37 +528,52 @@ function setPageSt(p, t) {
   const f = figs.get(p.id);
   if (f) { f.st.textContent = t; f.st.className = 'st'; }
 }
+const showProg = () => status('قريت ' + readDone + ' · ترجمت ' + jobDone + ' من ' + jobTotal + ' صفحة', jobTotal ? (readDone + jobDone) / (2 * jobTotal) : 0);
+
+async function getWorker(i) {
+  if (workers[i]) return workers[i];
+  status('أجهّز قارئ النصوص (أول مرة بس)…');
+  const w = await Tesseract.createWorker('eng', 1);
+  await w.setParameters({tessedit_pageseg_mode: '11', preserve_interword_spaces: '0'});
+  return workers[i] = w;
+}
 
 async function run() {
   if (running) return;
   running = true;
   try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
   const inflight = new Set();
-  while (queue.length) {
-    const job = queue.shift();
-    const p = await DB.get('pages', job.id);
-    if (!p) { jobDone++; continue; }
-    current.set(job.ch, true);
-    const prog = (t, f) => status('صفحة ' + (jobDone + 1) + ' من ' + jobTotal + ' — ' + t, (jobDone + (f || 0)) / jobTotal);
-    try {
-      setPageSt(p, 'أقرأ النص…');
-      await ocrPage(p, prog);
-    } catch (err) {
-      console.error(err);
-      p.err = err.message; await savePage(p); current.delete(p.id); jobDone++;
-      continue;
+  const lane = async i => {
+    while (queue.length) {
+      while (inflight.size >= 8) await Promise.race(inflight);   // don't read too far ahead of translation
+      const job = queue.shift();
+      if (!job) break;
+      const p = await DB.get('pages', job.id);
+      if (!p) { readDone++; jobDone++; continue; }
+      current.set(job.ch, true);
+      try {
+        setPageSt(p, 'أقرأ النص…');
+        await ocrPage(p, await getWorker(i));
+      } catch (err) {
+        console.error(err);
+        p.err = err.message; await savePage(p); current.delete(p.id); readDone++; jobDone++; showProg();
+        continue;
+      }
+      readDone++; showProg();
+      const t = finishPage(p).catch(err => { console.error(err); p.err = err.message; return savePage(p); })
+        .finally(() => { inflight.delete(t); current.delete(p.id); jobDone++; showProg(); });
+      inflight.add(t);
     }
-    const t = finishPage(p).catch(err => { console.error(err); p.err = err.message; return savePage(p); })
-      .finally(() => { inflight.delete(t); current.delete(p.id); jobDone++; status('خلصت ' + jobDone + ' من ' + jobTotal + ' صفحة', jobDone / jobTotal); });
-    inflight.add(t);
-    while (inflight.size >= 2) await Promise.race(inflight);
-  }
+  };
+  const n = Math.max(1, Math.min(3, S.readers || 2));
+  await Promise.all(Array.from({length: n}, (_, i) => lane(i)));
   await Promise.all(inflight);
   current.clear();
   status('خلصت ✓  كل شي محفوظ في المكتبة.', 1);
-  jobTotal = jobDone = 0;
+  jobTotal = readDone = jobDone = 0;
   running = false;
   try { await wake?.release(); } catch (e) {}
+  if (queue.length) { run(); return; }
   if (!openCh) drawLibrary();
   else { const c = await DB.get('chapters', openCh); if (c) updateChHead(c); }
 }
@@ -564,23 +590,10 @@ async function savePage(p) {
   if (openCh === p.ch) { paintFig(p); updateChHead(c); }
 }
 
-async function getWorker(prog) {
-  if (worker) return worker;
-  prog('أجهّز قارئ النصوص (أول مرة بس)…', 0);
-  worker = await Tesseract.createWorker('eng', 1, {
-    logger: m => { if (m.status === 'recognizing text' && curProg) curProg('أقرأ النص ' + Math.round(m.progress * 100) + '%', m.progress * 0.5); }
-  });
-  await worker.setParameters({tessedit_pageseg_mode: '11', preserve_interword_spaces: '0'});
-  return worker;
-}
-let curProg = null;
-
 // ---------- OCR ----------
-async function ocrPage(p, prog) {
-  curProg = prog;
+async function ocrPage(p, w) {
   const bmp = await createImageBitmap(p.orig);
   p.w = bmp.width; p.h = bmp.height;
-  const w = await getWorker(prog);
   const s = Math.max(1, Math.min(2, 1600 / p.w)) * Math.min(1, 2400 / p.w);
   const ch = Math.floor(2600 / s), ov = Math.min(Math.floor(ch / 4), 400);
   let lines = [];
@@ -601,7 +614,6 @@ async function ocrPage(p, prog) {
     }
     if (y1 === p.h) break;
   }
-  curProg = null;
   let bubbles = groupLines(lines).map(b => ({x: b.x, y: b.y, w: b.w, h: b.h, lh: b.lh, src: cleanText(b.lines.map(l => l.text)), on: true}));
   bubbles = bubbles.filter(b => /[a-z]{2}/i.test(b.src));
   for (const b of bubbles) analyzeBg(bmp, b);
@@ -613,7 +625,7 @@ async function ocrPage(p, prog) {
 async function finishPage(p) {
   p._wasDone = p.done;
   if (p.bubbles.length) {
-    setPageSt(p, 'أترجم ' + p.bubbles.length + ' فقاعة…');
+    setPageSt(p, 'النص جاهز، أترجم ' + p.bubbles.length + ' فقاعة…');
     await translateAll(p.bubbles);
     const bad = p.bubbles.filter(b => b.err);
     if (bad.length === p.bubbles.length) throw new Error(bad[0].err);
@@ -792,6 +804,22 @@ const PROV = {
     const j = await r.json();
     return j[0].map(s => s[0]).join('');
   },
+  async g2(t) {
+    const r = await fetch('https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=ar&q=' + encodeURIComponent(t));
+    if (!r.ok) throw new Error('قوقل 2 رفض الطلب (' + r.status + ')');
+    const j = await r.json();
+    const out = Array.isArray(j[0]) ? j[0][0] : j[0];
+    if (typeof out !== 'string' || !out) throw new Error('قوقل 2 ما رجّع ترجمة');
+    return out;
+  },
+  async mint(t) {
+    const r = await fetch('https://cxserver.wikimedia.org/v2/translate/en/ar/MinT', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'html=' + encodeURIComponent('<p>' + t.replace(/[<>&]/g, ' ') + '</p>')});
+    if (!r.ok) throw new Error('MinT رفض الطلب (' + r.status + ')');
+    const j = await r.json();
+    const out = new DOMParser().parseFromString(j.contents || '', 'text/html').body.textContent.trim();
+    if (!out) throw new Error('MinT ما رجّع ترجمة');
+    return out;
+  },
   async mm(t) {
     const r = await fetch('https://api.mymemory.translated.net/get?langpair=en|ar&q=' + encodeURIComponent(t.slice(0, 480)) + (S.email ? '&de=' + encodeURIComponent(S.email) : ''));
     const j = await r.json();
@@ -800,34 +828,45 @@ const PROV = {
     return out;
   }
 };
-async function translateAll(items, provs = S.provs) {
-  const q = items.filter(b => !b.ar || b.err);
-  q.forEach(b => { b.tries = 0; });
-  const one = async k => {
-    let streak = 0;
-    while (q.length) {
-      const b = q.shift();
-      if (cache.has(b.src)) { b.ar = cache.get(b.src); b.err = null; continue; }
-      try {
-        b.ar = (await PROV[k](b.src)).trim(); b.err = null; b.by = k;
-        cache.set(b.src, b.ar); streak = 0;
-      } catch (err) {
-        b.err = err.message; b.tries++;
-        if (b.tries < 3) q.push(b);
-        if (++streak >= 3) return;      // this service is down for now; the others carry on
-        await sleep(800 * streak);
-      }
+// every bubble from every page waits in one line (tq); each ticked service runs a few lanes that pull from it
+const tq = [], lanes = {}, down = {};
+function translateAll(items) {
+  const todo = items.filter(b => !b.ar || b.err);
+  return Promise.all(todo.map(b => new Promise(res => { b.tries = 0; tq.push({b, res}); })).concat(pump()))
+    .then(() => items.forEach(b => { delete b.tries; if (!b.ar && !b.err) b.err = 'ما انترجم'; }));
+}
+function pump() {
+  for (const k of S.provs) {
+    if (!PROV[k] || (down[k] && Date.now() - down[k] < 60000)) continue;
+    while ((lanes[k] || 0) < (CONC[k] || 1) && tq.length) lane(k);
+  }
+}
+async function lane(k) {
+  lanes[k] = (lanes[k] || 0) + 1;
+  let streak = 0;
+  while (tq.length && S.provs.includes(k)) {
+    const it = tq.shift(), b = it.b;
+    if (cache.has(b.src)) { b.ar = cache.get(b.src); b.err = null; it.res(); continue; }
+    try {
+      b.ar = (await PROV[k](b.src)).trim(); b.err = null; b.by = k;
+      cache.set(b.src, b.ar); streak = 0; it.res();
+    } catch (err) {
+      b.err = err.message; b.tries++;
+      if (b.tries < 4) tq.push(it); else it.res();
+      if (++streak >= 3) { down[k] = Date.now(); break; }   // rest this service a minute; the others carry on
+      await sleep(800 * streak);
     }
-  };
-  const ws = [];
-  for (const k of provs) if (PROV[k]) for (let i = 0; i < (CONC[k] || 1); i++) ws.push(one(k));
-  await Promise.all(ws);
-  items.forEach(b => { delete b.tries; if (!b.ar && !b.err) b.err = 'ما انترجم'; });
+  }
+  lanes[k]--;
+  if (tq.length) {
+    pump();
+    if (!Object.values(lanes).some(n => n > 0)) setTimeout(pump, 61000);  // everything resting: try again in a minute
+  }
 }
 async function translateOne(t) {
   const b = {src: t};
   cache.delete(t);
-  await translateAll([b], [...S.provs, ...['g', 'mm'].filter(k => !S.provs.includes(k))]);
+  await translateAll([b]);
   if (b.err) throw new Error(b.err);
   return b.ar;
 }
