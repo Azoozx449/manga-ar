@@ -19,6 +19,7 @@ button{background:var(--pan);border:1px solid var(--line);border-radius:12px;pad
 button.p{background:var(--acc);border-color:var(--acc);color:#fff}
 button.danger{border-color:#a33;color:#ff8a80}
 button:disabled{opacity:.45}
+.btn{display:flex;align-items:center;justify-content:center;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:700;text-align:center}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 select,input[type=text],input[type=email],textarea{background:#101217;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;width:100%}
 .w{max-width:900px;margin:0 auto;padding:0 14px}
@@ -35,7 +36,6 @@ header{padding:18px 0 6px;display:flex;align-items:center;gap:10px}
 header h1{font:800 30px/1.05 Tajawal,sans-serif;margin:0;flex:1}
 header h1 b{color:var(--acc)}
 #back{flex:none;padding:8px 14px}
-header .lang{flex:none;width:auto;padding:8px 10px;font-weight:700;min-height:44px}
 #bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
 #msg{font-size:14px;color:var(--dim)}
 .prog{height:8px;background:var(--pan);border-radius:8px;overflow:hidden;margin-top:6px}
@@ -44,7 +44,6 @@ header .lang{flex:none;width:auto;padding:8px 10px;font-weight:700;min-height:44
 <header class="w">
 <button id="back" hidden>→ المكتبة</button>
 <h1>مترجم <b>المانجا</b></h1>
-<select id="s-lang" class="lang" aria-label="لغة المانجا" title="لغة المانجا"></select>
 </header>
 <div id="bar" class="w" hidden>
 <div id="msg"></div>
@@ -86,7 +85,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <main id="v-lib" class="w">
 <label id="drop" for="file">
 <input id="file" type="file" multiple accept="image/*,.zip,.cbz,.pdf,application/zip,application/pdf">
-<strong>ترجم فصل جديد</strong>
+<strong>ارفع صفحات للترجمة</strong>
 <span>صور (JPG / PNG / WEBP) أو ملف ZIP / CBZ / PDF</span>
 </label>
 <div class="row"><button id="demo">جرّب صفحة تجريبية</button></div>
@@ -94,6 +93,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <details class="set">
 <summary>الإعدادات</summary>
 <div class="grid">
+<label>لغة المانجا
+<select id="s-lang"></select></label>
 <fieldset>
 <legend>خدمات الترجمة اللي تشتغل مع بعض</legend>
 <label class="ck"><input type="checkbox" id="pv-g"> قوقل (الأفضل بين المجانية)</label>
@@ -120,6 +121,15 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <label class="ck"><input id="s-art" type="checkbox"> ترجم النص اللي فوق الرسم كمان (مو بس الفقاعات)</label>
 </div>
 </details>
+
+<section id="box-s" hidden>
+<h2 class="sec">الصندوق</h2>
+<div class="ch box">
+<img class="cv" id="box-cv" alt="">
+<div class="tx" id="box-open"><b>صفحات ما انحفظت في مكان للحين</b><small id="box-n"></small></div>
+</div>
+<div class="row"><button id="box-go">افتح الصندوق</button><button class="p" id="box-save">احفظه في…</button></div>
+</section>
 
 <section id="recent-s" hidden>
 <h2 class="sec">آخر الأعمال</h2>
@@ -155,9 +165,14 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <main id="v-ch" class="w" hidden>
 <h2 id="ch-title"></h2>
 <div class="sub" id="ch-sub"></div>
+<div class="row" id="box-row" hidden>
+<label class="btn" for="file2">ارفع صفحات أكثر</label>
+<input id="file2" type="file" multiple accept="image/*,.zip,.cbz,.pdf,application/zip,application/pdf" hidden>
+<button class="p" id="box-save2">احفظ الصندوق في…</button>
+</div>
 <div class="row">
-<button id="ch-zip">حفظ الفصل ZIP</button>
-<button id="ch-more">خيارات الفصل</button>
+<button id="ch-zip">حفظ ZIP</button>
+<button id="ch-more">خيارات</button>
 </div>
 <div id="pages"></div>
 </main>
@@ -179,6 +194,18 @@ dialog textarea{min-height:110px}
 <label>لغة المانجا<select id="nm-l"></select></label>
 <datalist id="ser-list"></datalist>
 <div class="row"><button class="p" id="nm-ok">ابدأ</button><button id="nm-x">إلغاء</button></div>
+</dialog>
+
+<dialog id="sv">
+<h3>وين تحفظ صفحات الصندوق؟</h3>
+<p id="sv-note" style="margin:0 0 10px;color:var(--dim);font-size:14px"></p>
+<label class="ck"><input type="radio" name="sv" value="new" checked> فصل جديد</label>
+<div id="sv-new"><label>اسم المانجا<input id="sv-s" type="text" list="ser-list" autocomplete="off"></label>
+<label>رقم الفصل<input id="sv-c" type="text" inputmode="decimal" autocomplete="off"></label></div>
+<label class="ck"><input type="radio" name="sv" value="old"> أضفها لفصل موجود</label>
+<div id="sv-old" hidden><select id="sv-ch"></select></div>
+<label class="ck"><input type="radio" name="sv" value="loose"> الصفحات المتفرقة (مكان واحد لأي صفحات مو من فصل)</label>
+<div class="row"><button class="p" id="sv-ok">احفظ</button><button id="sv-x">إلغاء</button></div>
 </dialog>
 
 <dialog id="act">
@@ -307,6 +334,7 @@ const DB = (() => {
   };
   return {
     put: (s, v) => tx(s, 'readwrite', st => { st.put(v); }),
+    del: (s, k) => tx(s, 'readwrite', st => { st.delete(k); }),
     get: (s, k) => tx(s, 'readonly', st => req(st.get(k))),
     all: s => tx(s, 'readonly', st => req(st.getAll())),
     pagesOf: ch => tx('pages', 'readonly', st => req(st.index('ch').getAll(ch))),
@@ -338,7 +366,14 @@ async function showLibrary() {
 let covers = [];
 async function drawLibrary() {
   covers.forEach(u => URL.revokeObjectURL(u)); covers = [];
-  const chs = await DB.all('chapters');
+  const all = await DB.all('chapters');
+  const box = all.find(c => c.id === INBOX);
+  const chs = all.filter(c => c.id !== INBOX);
+  $('box-s').hidden = !(box && box.total > 0);
+  if (box && box.total > 0) {
+    $('box-n').textContent = box.total + ' صفحة · ' + box.done + ' جاهزة' + (box.done < box.total ? ' · الباقي يترجم' : '');
+    if (box.cover) { const u = URL.createObjectURL(box.cover); covers.push(u); $('box-cv').src = u; } else $('box-cv').removeAttribute('src');
+  }
   $('ser-list').innerHTML = '';
   const bySer = {};
   for (const c of chs) (bySer[c.series || 'بدون اسم'] ||= []).push(c);
@@ -375,7 +410,7 @@ function chRow(c, full) {
   const img = document.createElement('img'); img.className = 'cv'; img.alt = '';
   if (c.cover) { const u = URL.createObjectURL(c.cover); covers.push(u); img.src = u; }
   const tx = document.createElement('div'); tx.className = 'tx';
-  const b = document.createElement('b'); b.textContent = full ? chName(c) : 'فصل ' + (c.chap || '؟');
+  const b = document.createElement('b'); b.textContent = full ? chName(c) : c.id === LOOSE ? 'كل الصفحات' : 'فصل ' + (c.chap || '؟');
   const sm = document.createElement('small');
   const busy = queue.some(q => q.ch === c.id) || current.has(c.id);
   if (c.done >= c.total) { sm.textContent = c.total + ' صفحة · تمت ✓'; sm.className = 'ok'; }
@@ -408,7 +443,9 @@ async function showChapter(id) {
   for (const p of ps) addFig(p);
 }
 function updateChHead(c) {
-  $('ch-title').textContent = chName(c);
+  $('box-row').hidden = c.id !== INBOX;
+  $('ch-zip').hidden = c.id === INBOX;
+  $('ch-title').textContent = c.id === INBOX ? 'الصندوق' : chName(c);
   $('ch-sub').textContent = c.done >= c.total ? c.total + ' صفحة · تمت ✓ · اضغط على أي فقاعة تعدّل ترجمتها' : c.done + ' من ' + c.total + ' صفحة جاهزة';
 }
 
@@ -416,7 +453,7 @@ function addFig(p) {
   const fig = document.createElement('figure');
   fig.className = 'pg';
   fig.innerHTML = '<div class="im"><img alt=""><span class="st"></span></div><figcaption><span class="nm"></span>' +
-    '<button data-a="orig">الأصل</button><button data-a="save">حفظ</button><button data-a="redo">ترجم من جديد</button></figcaption>';
+    '<button data-a="orig">الأصل</button><button data-a="save">حفظ</button><button data-a="redo">ترجم من جديد</button><button data-a="del">حذف</button></figcaption>';
   fig.querySelector('.nm').textContent = (p.idx + 1) + ' · ' + p.name;
   const f = {fig, img: fig.querySelector('img'), st: fig.querySelector('.st'), url: null, orig: false};
   figs.set(p.id, f);
@@ -430,6 +467,10 @@ function addFig(p) {
     if (a === 'orig') { f.orig = !f.orig; e.target.textContent = f.orig ? 'المترجم' : 'الأصل'; paintFig(cur); }
     if (a === 'save' && cur.out) download(cur.out, outName(cur));
     if (a === 'redo') redoPages([cur]);
+    if (a === 'del') {
+      if (!e.target.dataset.sure) { e.target.dataset.sure = '1'; e.target.textContent = 'متأكد؟'; return; }
+      await delPage(cur); fig.remove(); if (f.url) URL.revokeObjectURL(f.url); figs.delete(p.id);
+    }
   };
   $('pages').appendChild(fig);
 }
@@ -459,9 +500,9 @@ function guessName(n) {
   return {series: n, chap: ''};
 }
 
-async function intake(files, preset) {
+async function intake(files) {
   const out = [];
-  let guess = preset || null;
+  let guess = null;
   try {
     for (const f of files.sort(natSort)) {
       if (/\.(zip|cbz)$/i.test(f.name) || f.type === 'application/zip') {
@@ -495,24 +536,93 @@ async function intake(files, preset) {
     return;
   }
   if (!out.length) { status('ما لقيت صور في اللي اخترته.', 0); return; }
-  if (!guess) {
-    // loose images: suggest the newest series and its next chapter
-    const chs = (await DB.all('chapters')).sort((a, b) => b.updated - a.updated);
-    const last = chs[0];
-    const n = last && parseFloat(last.chap);
-    guess = last ? {series: last.series, chap: isNaN(n) ? '' : String(Math.floor(n) + 1)} : {series: '', chap: '1'};
-  }
-  const name = preset ? guess : await askName(guess, 'وش اسم الفصل؟');
-  if (!name) { $('bar').hidden = true; return; }
-  const id = uid(), now = Date.now();
-  const lang = LANGS[name.lang] ? name.lang : S.lang;
-  if (lang !== S.lang) { S.lang = lang; $('s-lang').value = lang; saveS(); }
-  const ch = {id, series: name.series || 'بدون اسم', chap: name.chap, lang, created: now, updated: now, total: out.length, done: 0, cover: out[0].blob};
-  await DB.put('chapters', ch);
-  for (let i = 0; i < out.length; i++) await DB.put('pages', {id: id + ':' + i, ch: id, idx: i, name: out[i].name, orig: out[i].blob, out: null, bubbles: null, done: false, err: null});
-  location.hash = 'ch-' + id;
-  enqueue(id);
+  // everything goes into the box first; you decide where it belongs when you're done
+  const box = await ensureCh(INBOX, 'الصندوق');
+  let base = await nextIdx(INBOX);
+  for (const it of out) await DB.put('pages', {id: INBOX + ':' + uid(), ch: INBOX, idx: base++, name: it.name, orig: it.blob, out: null, bubbles: null, done: false, err: null, lang: S.lang});
+  box.total += out.length; box.updated = Date.now();
+  if (!box.cover) box.cover = out[0].blob;
+  if (guess && guess.series) box.guess = guess;
+  await DB.put('chapters', box);
+  if (location.hash === '#ch-' + INBOX) await showChapter(INBOX); else location.hash = 'ch-' + INBOX;
+  enqueue(INBOX);
 }
+
+const INBOX = 'inbox', LOOSE = 'loose';
+async function ensureCh(id, series) {
+  let c = await DB.get('chapters', id);
+  if (!c) { c = {id, series, chap: '', lang: S.lang, created: Date.now(), updated: Date.now(), total: 0, done: 0, cover: null}; await DB.put('chapters', c); }
+  return c;
+}
+async function nextIdx(chId) {
+  const ps = await DB.pagesOf(chId);
+  return ps.reduce((m, p) => Math.max(m, p.idx + 1), 0);
+}
+async function delPage(p) {
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].id === p.id) { queue.splice(i, 1); jobTotal--; }
+  await DB.del('pages', p.id);
+  const c = await DB.get('chapters', p.ch);
+  if (!c) return;
+  c.total = Math.max(0, c.total - 1);
+  if (p.done) c.done = Math.max(0, c.done - 1);
+  if (c.total === 0 && (c.id === INBOX || c.id === LOOSE)) { await DB.delChapter(c.id); if (openCh === c.id) location.hash = ''; return; }
+  if (c.cover && p.orig && c.cover.size === p.orig.size) { const rest = (await DB.pagesOf(c.id)).sort((x, y) => x.idx - y.idx); c.cover = rest[0] ? rest[0].orig : null; }
+  await DB.put('chapters', c);
+  if (openCh === c.id) updateChHead(c);
+}
+
+// ---------- saving the box somewhere ----------
+async function openSave() {
+  const box = await DB.get('chapters', INBOX);
+  if (!box || !box.total) return;
+  const waiting = box.total - box.done;
+  $('sv-note').textContent = box.done + ' صفحة جاهزة بتنحفظ' + (waiting ? '، و' + waiting + ' للحين تترجم وتبقى في الصندوق لين تخلص' : '') + '.';
+  const g = box.guess || {};
+  const chs = (await DB.all('chapters')).filter(c => c.id !== INBOX).sort((a, b) => b.updated - a.updated);
+  if (!g.series && chs[0] && chs[0].id !== LOOSE) { const n = parseFloat(chs[0].chap); g.series = chs[0].series; g.chap = isNaN(n) ? '' : String(Math.floor(n) + 1); }
+  $('sv-s').value = g.series || ''; $('sv-c').value = g.chap || '';
+  $('sv-ch').innerHTML = '';
+  for (const c of chs) { const o = document.createElement('option'); o.value = c.id; o.textContent = chName(c) + ' (' + c.total + ' صفحة)'; $('sv-ch').appendChild(o); }
+  document.querySelector('input[name=sv][value=old]').disabled = !chs.length;
+  document.querySelector('input[name=sv][value=new]').checked = true;
+  svKind();
+  $('sv-ok').disabled = !box.done;
+  $('sv').showModal();
+}
+const svKind = () => {
+  const k = document.querySelector('input[name=sv]:checked').value;
+  $('sv-new').hidden = k !== 'new'; $('sv-old').hidden = k !== 'old';
+};
+document.querySelectorAll('input[name=sv]').forEach(r => { r.onchange = svKind; });
+$('sv-x').onclick = () => $('sv').close();
+$('sv-ok').onclick = async () => {
+  const k = document.querySelector('input[name=sv]:checked').value;
+  const ps = (await DB.pagesOf(INBOX)).filter(p => p.done).sort((a, b) => a.idx - b.idx);
+  if (!ps.length) { $('sv').close(); return; }
+  let c;
+  if (k === 'new') c = {id: uid(), series: $('sv-s').value.trim() || 'بدون اسم', chap: $('sv-c').value.trim(), lang: ps[0].lang || S.lang, created: Date.now(), updated: Date.now(), total: 0, done: 0, cover: null};
+  else if (k === 'loose') c = await ensureCh(LOOSE, 'صفحات متفرقة');
+  else c = await DB.get('chapters', $('sv-ch').value);
+  if (!c) return;
+  $('sv').close();
+  let base = k === 'new' ? 0 : await nextIdx(c.id);
+  for (const p of ps) { p.ch = c.id; p.idx = base++; await DB.put('pages', p); }
+  c.total += ps.length; c.done += ps.length; c.updated = Date.now();
+  if (!c.cover) c.cover = ps[0].orig;
+  await DB.put('chapters', c);
+  const box = await DB.get('chapters', INBOX);
+  if (box) {
+    box.total -= ps.length; box.done -= ps.length; box.guess = null;
+    if (box.total <= 0) await DB.delChapter(INBOX);
+    else { const rest = (await DB.pagesOf(INBOX)).sort((a, b) => a.idx - b.idx); box.cover = rest[0] ? rest[0].orig : null; await DB.put('chapters', box); }
+  }
+  status('انحفظت ' + ps.length + ' صفحة في ' + chName(c) + ' ✓', 1);
+  location.hash = 'ch-' + c.id;
+};
+$('box-save').onclick = openSave; $('box-save2').onclick = openSave;
+$('box-go').onclick = () => { location.hash = 'ch-' + INBOX; };
+$('box-open').onclick = $('box-go').onclick;
+$('file2').onchange = e => { intake([...e.target.files]); e.target.value = ''; };
 
 function askName(g, title) {
   return new Promise(res => {
@@ -572,7 +682,7 @@ async function run() {
       const p = await DB.get('pages', job.id);
       if (!p) { readDone++; jobDone++; continue; }
       const chap = await DB.get('chapters', job.ch);
-      p.lang = (chap && LANGS[chap.lang]) ? chap.lang : 'en';
+      p.lang = LANGS[p.lang] ? p.lang : (chap && LANGS[chap.lang]) ? chap.lang : 'en';
       current.set(job.ch, true);
       try {
         setPageSt(p, 'أقرأ النص…');
@@ -604,6 +714,7 @@ async function run() {
 async function savePage(p) {
   const c = await DB.get('chapters', p.ch);
   if (!c) return;                          // chapter was deleted meanwhile
+  if (!(await DB.get('pages', p.id))) return;   // page was deleted meanwhile
   const wasDone = p._wasDone;
   delete p._wasDone;
   await DB.put('pages', p);
@@ -1074,7 +1185,7 @@ $('ed-save').onclick = async () => { edB.ar = $('ed-ar').value.trim(); edB.err =
 $('ed-off').onclick = async () => { edB.on = !edB.on; $('ed').close(); await saveEdit(); };
 $('ed-re').onclick = async () => {
   $('ed-re').disabled = true;
-  try { const c = await DB.get('chapters', edP.ch); $('ed-ar').value = await translateOne(edB.src, (c && c.lang) || 'en'); } catch (err) { status('ما قدرت أترجم: ' + err.message); }
+  try { const c = await DB.get('chapters', edP.ch); $('ed-ar').value = await translateOne(edB.src, edP.lang || (c && c.lang) || 'en'); } catch (err) { status('ما قدرت أترجم: ' + err.message); }
   $('ed-re').disabled = false;
 };
 
@@ -1088,6 +1199,8 @@ async function openActions(id) {
   $('act-del').textContent = 'احذف الفصل';
   $('act-del').dataset.sure = '';
   $('act-open').hidden = openCh === id;
+  $('act-ren').hidden = id === INBOX;
+  $('act-del').hidden = false;
   $('act').showModal();
 }
 $('ch-more').onclick = () => openCh && openActions(openCh);
@@ -1102,7 +1215,11 @@ $('act-ren').onclick = async () => {
   c.series = n.series || 'بدون اسم'; c.chap = n.chap; c.lang = n.lang || c.lang; c.updated = Date.now();
   await DB.put('chapters', c);
   if (openCh === c.id) updateChHead(c); else drawLibrary();
-  if (langChanged) await redoPages((await DB.pagesOf(c.id)).sort((a, b) => a.idx - b.idx));   // new language: read the pages again
+  if (langChanged) {   // new language: read the pages again
+    const ps = (await DB.pagesOf(c.id)).sort((a, b) => a.idx - b.idx);
+    ps.forEach(p => { p.lang = c.lang; });
+    await redoPages(ps);
+  }
 };
 $('act-redo').onclick = async () => {
   $('act').close();
@@ -1211,7 +1328,7 @@ $('demo').onclick = async () => {
   bub(760, 230, 250, 150, ['I TOLD YOU ALREADY.', "I'M LEAVING THIS", 'TOWN TONIGHT!']);
   bub(282, 930, 210, 120, ['WAIT! AT LEAST', 'TAKE THIS WITH', 'YOU.']);
   bub(818, 940, 190, 90, ['THANK YOU...']);
-  intake([new File([await toBlob(c, 'image/png')], 'demo-page.png', {type: 'image/png'})], {series: 'صفحة تجريبية', chap: '1'});
+  intake([new File([await toBlob(c, 'image/png')], 'demo-page.png', {type: 'image/png'})]);
 };
 
 // ---------- start: open the right view and finish anything left half-done ----------
