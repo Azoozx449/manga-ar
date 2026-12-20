@@ -78,6 +78,9 @@ details.set summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44p
 .ck input{width:22px;height:22px;flex:none}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:6px 12px 10px;margin:0}
 legend{font-size:14px;color:var(--dim);padding:0 6px}
+.hint{color:var(--dim);font-size:13px;margin:6px 0}
+#sm-box{display:grid;gap:8px;margin-top:8px}
+.ch .bump{flex:none;padding:6px 10px;min-height:44px;font-size:13px;border-color:var(--acc);color:var(--acc)}
 input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .empty{color:var(--dim);text-align:center;padding:20px 10px}
 .note{color:var(--dim);font-size:13px;text-align:center;padding:10px 10px 30px}
@@ -101,6 +104,23 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <label class="ck"><input type="checkbox" id="pv-g2"> قوقل 2 (نفس الجودة، خط ثاني يسرّع)</label>
 <label class="ck"><input type="checkbox" id="pv-mint"> MinT من ويكيبيديا (متوسطة، يحذف علامات الترقيم)</label>
 <label class="ck"><input type="checkbox" id="pv-mm"> MyMemory (أضعف، وله حد يومي)</label>
+</fieldset>
+<fieldset>
+<legend>الترجمة الذكية (تحتاج مفتاح، وتعطي ترجمة أحسن بوضوح)</legend>
+<label>الخدمة
+<select id="sm-p">
+<option value="">بدون (المجانية بس)</option>
+<option value="gemini">Gemini من قوقل</option>
+<option value="openai">OpenAI</option>
+<option value="claude">Claude</option>
+</select></label>
+<div id="sm-box" hidden>
+<label>المفتاح (API key)<input id="sm-key" type="password" autocomplete="off" spellcheck="false" dir="ltr"></label>
+<label>النموذج<input id="sm-model" type="text" autocomplete="off" spellcheck="false" dir="ltr"></label>
+<p class="hint" id="sm-hint"></p>
+<button id="sm-test" type="button">جرّب المفتاح</button>
+<p class="hint" id="sm-res" aria-live="polite"></p>
+</div>
 </fieldset>
 <label>كم صفحة تنقرأ في نفس الوقت
 <select id="s-readers">
@@ -171,6 +191,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <button class="p" id="box-save2">احفظ الصندوق في…</button>
 </div>
 <div class="row">
+<button id="ch-bump" hidden>قدّم ترجمته على الباقي</button>
 <button id="ch-zip">حفظ ZIP</button>
 <button id="ch-more">خيارات</button>
 </div>
@@ -246,16 +267,16 @@ const CONC = {g: 3, g2: 3, mint: 2, mm: 2};
 const PKEYS = ['g', 'g2', 'mint', 'mm'];
 // tess: reader for sideways text, vert: reader for top-to-bottom text; the rest are each service's code for the language
 const LANGS = {
-  en: {name: 'إنجليزي', tess: 'eng', g: 'en', mint: 'en', mm: 'en'},
-  ja: {name: 'ياباني', tess: 'jpn', vert: 'jpn_vert', g: 'ja', mint: 'ja', mm: 'ja', cjk: true},
-  zh: {name: 'صيني مبسّط', tess: 'chi_sim', vert: 'chi_sim_vert', g: 'zh-CN', mint: 'zh', mm: 'zh-CN', cjk: true},
-  zht: {name: 'صيني تقليدي', tess: 'chi_tra', vert: 'chi_tra_vert', g: 'zh-TW', mint: 'zh', mm: 'zh-TW', cjk: true},
-  ko: {name: 'كوري', tess: 'kor', g: 'ko', mint: 'ko', mm: 'ko', cjk: true, spaces: true}
+  en: {en: 'English', name: 'إنجليزي', tess: 'eng', g: 'en', mint: 'en', mm: 'en'},
+  ja: {en: 'Japanese', name: 'ياباني', tess: 'jpn', vert: 'jpn_vert', g: 'ja', mint: 'ja', mm: 'ja', cjk: true},
+  zh: {en: 'Simplified Chinese', name: 'صيني مبسّط', tess: 'chi_sim', vert: 'chi_sim_vert', g: 'zh-CN', mint: 'zh', mm: 'zh-CN', cjk: true},
+  zht: {en: 'Traditional Chinese', name: 'صيني تقليدي', tess: 'chi_tra', vert: 'chi_tra_vert', g: 'zh-TW', mint: 'zh', mm: 'zh-TW', cjk: true},
+  ko: {en: 'Korean', name: 'كوري', tess: 'kor', g: 'ko', mint: 'ko', mm: 'ko', cjk: true, spaces: true}
 };
 for (const id of ['s-lang', 'nm-l']) for (const [k, v] of Object.entries(LANGS)) { const o = document.createElement('option'); o.value = k; o.textContent = v.name; $(id).appendChild(o); }
 
 // ---------- settings ----------
-const S = {provs: ['g', 'g2'], readers: 2, lang: 'en', email: '', font: 'Cairo', scale: 100, art: false};
+const S = {provs: ['g', 'g2'], readers: 2, lang: 'en', smart: '', email: '', font: 'Cairo', scale: 100, art: false};
 try { Object.assign(S, JSON.parse(localStorage.getItem('mt-set') || '{}')); } catch (e) {}
 if (!Array.isArray(S.provs) || !S.provs.length) S.provs = ['g', 'g2'];
 const saveS = () => { try { localStorage.setItem('mt-set', JSON.stringify(S)); } catch (e) {} };
@@ -267,6 +288,39 @@ const provChange = () => {
 };
 PKEYS.forEach(k => { $('pv-' + k).onchange = provChange; });
 $('s-readers').value = String(S.readers);
+// smart translation: keys live only in this phone's browser, apart from the library and its backups
+let K = {};
+try { K = JSON.parse(localStorage.getItem('mt-keys') || '{}'); } catch (e) {}
+const saveK = () => { try { localStorage.setItem('mt-keys', JSON.stringify(K)); } catch (e) {} };
+const smUI = () => {
+  const k = $('sm-p').value;
+  $('sm-box').hidden = !k;
+  $('sm-res').textContent = '';
+  if (!k) return;
+  const P = SMART[k];
+  $('sm-key').value = (K[k] && K[k].key) || '';
+  $('sm-model').value = (K[k] && K[k].model) || P.model;
+  $('sm-hint').textContent = P.hint + '. المفتاح ينحفظ في جوالك بس، وما يدخل في النسخة الاحتياطية.';
+};
+const smSave = () => {
+  const k = $('sm-p').value;
+  if (!k) return;
+  K[k] = {key: $('sm-key').value.trim(), model: $('sm-model').value.trim() || SMART[k].model};
+  saveK(); smartFails = 0;
+};
+$('sm-p').onchange = () => { S.smart = $('sm-p').value; saveS(); smartFails = 0; smUI(); };
+$('sm-key').onchange = smSave; $('sm-model').onchange = smSave;
+$('sm-test').onclick = async () => {
+  smSave();
+  const k = S.smart, P = SMART[k], cfg = K[k] || {};
+  if (!cfg.key) { $('sm-res').textContent = 'حط المفتاح أول.'; return; }
+  $('sm-test').disabled = true; $('sm-res').textContent = 'أجرّب…';
+  try {
+    const arr = parseList(await P.call(cfg.key, cfg.model, PROMPT('en', ["Hey! Don't touch that!", 'Spare me the lecture.'])));
+    $('sm-res').textContent = 'شغال ✓  ' + arr.join(' / ');
+  } catch (err) { $('sm-res').textContent = 'ما اشتغل: ' + err.message; }
+  $('sm-test').disabled = false;
+};
 if (!LANGS[S.lang]) S.lang = 'en';
 $('s-lang').value = S.lang;
 $('s-lang').onchange = e => { S.lang = e.target.value; saveS(); };
@@ -292,6 +346,9 @@ const natSort = (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const toBlob = (c, type = 'image/jpeg', q = 0.92) => new Promise(r => c.toBlob(r, type, q));
+// chapter counters are read-modify-write; doing every such change one at a time keeps them right
+let lockTail = Promise.resolve();
+const locked = fn => { const r = lockTail.then(fn); lockTail = r.catch(() => {}); return r; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function status(t, frac) {
   $('bar').hidden = false;
@@ -420,7 +477,13 @@ function chRow(c, full) {
   img.onclick = tx.onclick;
   const more = document.createElement('button'); more.className = 'more'; more.textContent = '⋯'; more.setAttribute('aria-label', 'خيارات الفصل');
   more.onclick = () => openActions(c.id);
-  r.append(img, tx, more);
+  r.append(img, tx);
+  if (queue.some(q => q.ch === c.id) && queue[0].ch !== c.id) {
+    const up = document.createElement('button'); up.className = 'bump'; up.textContent = 'قدّمه';
+    up.onclick = () => { bump(c.id); status('قدّمت ترجمة ' + chName(c) + ' على الباقي ✓'); drawLibrary(); };
+    r.append(up);
+  }
+  r.append(more);
   return r;
 }
 
@@ -443,6 +506,7 @@ async function showChapter(id) {
   for (const p of ps) addFig(p);
 }
 function updateChHead(c) {
+  $('ch-bump').hidden = !(queue.some(q => q.ch === c.id) && queue[0].ch !== c.id);
   $('box-row').hidden = c.id !== INBOX;
   $('ch-zip').hidden = c.id === INBOX;
   $('ch-title').textContent = c.id === INBOX ? 'الصندوق' : chName(c);
@@ -537,13 +601,15 @@ async function intake(files) {
   }
   if (!out.length) { status('ما لقيت صور في اللي اخترته.', 0); return; }
   // everything goes into the box first; you decide where it belongs when you're done
-  const box = await ensureCh(INBOX, 'الصندوق');
-  let base = await nextIdx(INBOX);
-  for (const it of out) await DB.put('pages', {id: INBOX + ':' + uid(), ch: INBOX, idx: base++, name: it.name, orig: it.blob, out: null, bubbles: null, done: false, err: null, lang: S.lang});
-  box.total += out.length; box.updated = Date.now();
-  if (!box.cover) box.cover = out[0].blob;
-  if (guess && guess.series) box.guess = guess;
-  await DB.put('chapters', box);
+  await locked(async () => {
+    const box = await ensureCh(INBOX, 'الصندوق');
+    let base = await nextIdx(INBOX);
+    for (const it of out) await DB.put('pages', {id: INBOX + ':' + uid(), ch: INBOX, idx: base++, name: it.name, orig: it.blob, out: null, bubbles: null, done: false, err: null, lang: S.lang});
+    box.total += out.length; box.updated = Date.now();
+    if (!box.cover) box.cover = out[0].blob;
+    if (guess && guess.series) box.guess = guess;
+    await DB.put('chapters', box);
+  });
   if (location.hash === '#ch-' + INBOX) await showChapter(INBOX); else location.hash = 'ch-' + INBOX;
   enqueue(INBOX);
 }
@@ -558,7 +624,8 @@ async function nextIdx(chId) {
   const ps = await DB.pagesOf(chId);
   return ps.reduce((m, p) => Math.max(m, p.idx + 1), 0);
 }
-async function delPage(p) {
+function delPage(p) { return locked(() => delPageNow(p)); }
+async function delPageNow(p) {
   for (let i = queue.length - 1; i >= 0; i--) if (queue[i].id === p.id) { queue.splice(i, 1); jobTotal--; }
   await DB.del('pages', p.id);
   const c = await DB.get('chapters', p.ch);
@@ -576,7 +643,7 @@ async function openSave() {
   const box = await DB.get('chapters', INBOX);
   if (!box || !box.total) return;
   const waiting = box.total - box.done;
-  $('sv-note').textContent = box.done + ' صفحة جاهزة بتنحفظ' + (waiting ? '، و' + waiting + ' للحين تترجم وتبقى في الصندوق لين تخلص' : '') + '.';
+  $('sv-note').textContent = 'كل الـ ' + box.total + ' صفحة بتنتقل' + (waiting ? '، و' + waiting + ' منها للحين تترجم وبتكمل ترجمتها في مكانها الجديد' : '') + '. والصندوق يفضى لدفعتك الجاية.';
   const g = box.guess || {};
   const chs = (await DB.all('chapters')).filter(c => c.id !== INBOX).sort((a, b) => b.updated - a.updated);
   if (!g.series && chs[0] && chs[0].id !== LOOSE) { const n = parseFloat(chs[0].chap); g.series = chs[0].series; g.chap = isNaN(n) ? '' : String(Math.floor(n) + 1); }
@@ -586,7 +653,7 @@ async function openSave() {
   document.querySelector('input[name=sv][value=old]').disabled = !chs.length;
   document.querySelector('input[name=sv][value=new]').checked = true;
   svKind();
-  $('sv-ok').disabled = !box.done;
+  $('sv-ok').disabled = false;
   $('sv').showModal();
 }
 const svKind = () => {
@@ -595,9 +662,10 @@ const svKind = () => {
 };
 document.querySelectorAll('input[name=sv]').forEach(r => { r.onchange = svKind; });
 $('sv-x').onclick = () => $('sv').close();
-$('sv-ok').onclick = async () => {
+$('sv-ok').onclick = () => locked(saveBox);
+async function saveBox() {
   const k = document.querySelector('input[name=sv]:checked').value;
-  const ps = (await DB.pagesOf(INBOX)).filter(p => p.done).sort((a, b) => a.idx - b.idx);
+  const ps = (await DB.pagesOf(INBOX)).sort((a, b) => a.idx - b.idx);
   if (!ps.length) { $('sv').close(); return; }
   let c;
   if (k === 'new') c = {id: uid(), series: $('sv-s').value.trim() || 'بدون اسم', chap: $('sv-c').value.trim(), lang: ps[0].lang || S.lang, created: Date.now(), updated: Date.now(), total: 0, done: 0, cover: null};
@@ -606,19 +674,25 @@ $('sv-ok').onclick = async () => {
   if (!c) return;
   $('sv').close();
   let base = k === 'new' ? 0 : await nextIdx(c.id);
-  for (const p of ps) { p.ch = c.id; p.idx = base++; await DB.put('pages', p); }
-  c.total += ps.length; c.done += ps.length; c.updated = Date.now();
+  // re-read each page right before moving it, so a page that just finished keeps its translation
+  let moved = 0, doneN = 0;
+  for (const q of ps) {
+    const p = await DB.get('pages', q.id);
+    if (!p || p.ch !== INBOX) continue;
+    p.ch = c.id; p.idx = base++;
+    await DB.put('pages', p);
+    moved++; if (p.done) doneN++;
+    for (const j of queue) if (j.id === p.id) j.ch = c.id;
+  }
+  c.total += moved; c.done += doneN; c.updated = Date.now();
   if (!c.cover) c.cover = ps[0].orig;
   await DB.put('chapters', c);
-  const box = await DB.get('chapters', INBOX);
-  if (box) {
-    box.total -= ps.length; box.done -= ps.length; box.guess = null;
-    if (box.total <= 0) await DB.delChapter(INBOX);
-    else { const rest = (await DB.pagesOf(INBOX)).sort((a, b) => a.idx - b.idx); box.cover = rest[0] ? rest[0].orig : null; await DB.put('chapters', box); }
-  }
-  status('انحفظت ' + ps.length + ' صفحة في ' + chName(c) + ' ✓', 1);
+  const left = await DB.pagesOf(INBOX);
+  if (!left.length) await DB.delChapter(INBOX);
+  else { const box = await DB.get('chapters', INBOX); if (box) { box.total = left.length; box.done = left.filter(p => p.done).length; box.cover = left[0].orig; box.guess = null; await DB.put('chapters', box); } }
+  status('انتقلت ' + moved + ' صفحة إلى ' + chName(c) + ' ✓' + (moved > doneN ? ' والباقي يكمل ترجمته هناك' : ''), 1);
   location.hash = 'ch-' + c.id;
-};
+}
 $('box-save').onclick = openSave; $('box-save2').onclick = openSave;
 $('box-go').onclick = () => { location.hash = 'ch-' + INBOX; };
 $('box-open').onclick = $('box-go').onclick;
@@ -655,6 +729,13 @@ function setPageSt(p, t) {
   const f = figs.get(p.id);
   if (f) { f.st.textContent = t; f.st.className = 'st'; }
 }
+function bump(chId) {
+  const mine = queue.filter(q => q.ch === chId);
+  if (!mine.length) return false;
+  const rest = queue.filter(q => q.ch !== chId);
+  queue.length = 0; queue.push(...mine, ...rest);
+  return true;
+}
 const showProg = () => status('قريت ' + readDone + ' · ترجمت ' + jobDone + ' من ' + jobTotal + ' صفحة', jobTotal ? (readDone + jobDone) / (2 * jobTotal) : 0);
 
 // one reader per lane and per kind of text; each new language downloads its data once (2-3 MB)
@@ -676,7 +757,7 @@ async function run() {
   const inflight = new Set();
   const lane = async i => {
     while (queue.length) {
-      while (inflight.size >= 8) await Promise.race(inflight);   // don't read too far ahead of translation
+      while (inflight.size >= 4) await Promise.race(inflight);   // don't read too far ahead, so a bumped chapter starts soon
       const job = queue.shift();
       if (!job) break;
       const p = await DB.get('pages', job.id);
@@ -711,10 +792,13 @@ async function run() {
   else { const c = await DB.get('chapters', openCh); if (c) updateChHead(c); }
 }
 
-async function savePage(p) {
+function savePage(p) { return locked(() => savePageNow(p)); }
+async function savePageNow(p) {
+  const now = await DB.get('pages', p.id);
+  if (!now) return;                        // page was deleted meanwhile
+  p.ch = now.ch; p.idx = now.idx;          // it may have been moved out of the box meanwhile
   const c = await DB.get('chapters', p.ch);
   if (!c) return;                          // chapter was deleted meanwhile
-  if (!(await DB.get('pages', p.id))) return;   // page was deleted meanwhile
   const wasDone = p._wasDone;
   delete p._wasDone;
   await DB.put('pages', p);
@@ -841,7 +925,8 @@ function blocksOf(comps, f) {
 async function finishPage(p) {
   p._wasDone = p.done;
   if (p.bubbles.length) {
-    setPageSt(p, 'النص جاهز، أترجم ' + p.bubbles.length + ' فقاعة…');
+    setPageSt(p, 'النص جاهز، أترجم ' + p.bubbles.length + ' فقاعة' + (S.smart && K[S.smart] && K[S.smart].key && smartFails < 3 ? ' (ذكي)…' : '…'));
+    await smartTranslate(p.bubbles, p.lang);
     await translateAll(p.bubbles, p.lang);
     const bad = p.bubbles.filter(b => b.err);
     if (bad.length === p.bubbles.length) throw new Error(bad[0].err);
@@ -1042,6 +1127,75 @@ const PROV = {
     return out;
   }
 };
+// ---------- smart translation: the whole page in one request, so the model sees the conversation ----------
+const errMsg = (st, m) => st === 401 || st === 403 || /api key/i.test(m || '') ? 'المفتاح غلط أو ما له صلاحية'
+  : st === 429 ? 'وصلت الحد أو خلص الرصيد' : st === 404 ? 'اسم النموذج غلط أو موقوف' : (m || 'خطأ ' + st);
+const SMART = {
+  gemini: {model: 'gemini-3.8-flash', hint: 'المفتاح من aistudio.google.com، وفيه استخدام مجاني بحد يومي',
+    async call(key, model, prompt) {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({contents: [{role: 'user', parts: [{text: prompt}]}], generationConfig: {responseMimeType: 'application/json'}})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(errMsg(r.status, j.error && j.error.message));
+      return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || '').join('');
+    }},
+  openai: {model: 'gpt-5-mini', hint: 'المفتاح من platform.openai.com، ويحتاج رصيد مشحون',
+    async call(key, model, prompt) {
+      const r = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key},
+        body: JSON.stringify({model, messages: [{role: 'user', content: prompt}], response_format: {type: 'json_object'}})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(errMsg(r.status, j.error && j.error.message));
+      return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    }},
+  claude: {model: 'claude-haiku-5-5', hint: 'المفتاح من console.anthropic.com، ويحتاج رصيد مشحون',
+    async call(key, model, prompt) {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'},
+        body: JSON.stringify({model, max_tokens: 4000, messages: [{role: 'user', content: prompt}]})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(errMsg(r.status, j.error && j.error.message));
+      return (j.content || []).map(x => x.text || '').join('');
+    }}
+};
+const PROMPT = (lang, src) => 'You translate manga speech bubbles from ' + LANGS[lang].en + ' into Arabic for an Arabic reader.\n' +
+  'The list is every text bubble of ONE manga page, in reading order. The text came from OCR, so silently fix obvious recognition mistakes.\n' +
+  'Write natural, fluent Modern Standard Arabic that sounds like real spoken dialogue, keeps each character\'s tone, and stays short enough to fit in its bubble. Write names in Arabic letters and keep them consistent.\n' +
+  'Return ONLY a JSON object of the form {"t": [...]} holding exactly ' + src.length + ' Arabic strings, one per input item, in the same order. No notes, no explanations.\n\nInput:\n' + JSON.stringify(src);
+function parseList(txt) {
+  txt = String(txt).replace(/^\s*\x60\x60\x60(?:json)?/i, '').replace(/\x60\x60\x60\s*$/, '').trim();
+  const i = txt.indexOf('{'), j = txt.lastIndexOf('}');
+  const o = JSON.parse(i >= 0 && j > i ? txt.slice(i, j + 1) : txt);
+  const arr = Array.isArray(o) ? o : o.t;
+  if (!Array.isArray(arr)) throw new Error('رد غير مفهوم');
+  return arr.map(x => String(x == null ? '' : x).trim());
+}
+let smartActive = 0, smartFails = 0;
+const smartWait = [];
+// fills b.ar for the bubbles it manages; anything left empty is finished by the free services
+async function smartTranslate(items, lang) {
+  const k = S.smart, P = SMART[k], cfg = K[k] || {};
+  if (!P || !cfg.key || smartFails >= 3) return;
+  const todo = items.filter(b => !b.ar || b.err);
+  if (!todo.length) return;
+  while (smartActive >= 2) await new Promise(r => smartWait.push(r));
+  smartActive++;
+  try {
+    const src = todo.map(b => b.src);
+    const arr = parseList(await P.call(cfg.key, cfg.model || P.model, PROMPT(LANGS[lang] ? lang : 'en', src)));
+    if (arr.length !== src.length) throw new Error('رجّع عدد ترجمات غير عدد الفقاعات');
+    todo.forEach((b, i) => { if (arr[i]) { b.ar = arr[i]; b.err = null; b.by = k; } });
+    smartFails = 0;
+  } catch (err) {
+    smartFails++;
+    status('الترجمة الذكية: ' + err.message + (smartFails >= 3 ? '. وقفتها لين تعدّل الإعدادات، والباقي يكمل بالمجانية.' : '. هذي الصفحة كملت بالمجانية.'));
+  } finally {
+    smartActive--;
+    const n = smartWait.shift(); if (n) n();
+  }
+}
+
 // every bubble from every page waits in one line (tq); each ticked service runs a few lanes that pull from it
 const tq = [], lanes = {}, down = {};
 function translateAll(items, lang) {
@@ -1080,7 +1234,8 @@ async function lane(k) {
 async function translateOne(t, lang) {
   const b = {src: t};
   cache.delete(lang + '|' + t);
-  await translateAll([b], lang);
+  await smartTranslate([b], lang);
+  if (!b.ar) await translateAll([b], lang);
   if (b.err) throw new Error(b.err);
   return b.ar;
 }
@@ -1150,6 +1305,10 @@ async function rerenderOpen() {
 }
 
 async function redoPages(ps) {
+  await locked(() => redoNow(ps));
+  if (ps.length) enqueue(ps[0].ch);
+}
+async function redoNow(ps) {
   for (const p of ps) {
     const c = await DB.get('chapters', p.ch);
     if (p.done && c) { c.done = Math.max(0, c.done - 1); await DB.put('chapters', c); }
@@ -1157,7 +1316,6 @@ async function redoPages(ps) {
     await DB.put('pages', p);
     if (openCh === p.ch) paintFig(p);
   }
-  if (ps.length) enqueue(ps[0].ch);
 }
 
 // ---------- bubble editor ----------
@@ -1204,16 +1362,22 @@ async function openActions(id) {
   $('act').showModal();
 }
 $('ch-more').onclick = () => openCh && openActions(openCh);
+$('ch-bump').onclick = async () => { if (openCh && bump(openCh)) { status('قدّمت ترجمة هذا على الباقي ✓'); $('ch-bump').hidden = true; } };
 $('act-x').onclick = () => $('act').close();
 $('act-open').onclick = () => { $('act').close(); location.hash = 'ch-' + actId; };
 $('act-ren').onclick = async () => {
   $('act').close();
-  const c = await DB.get('chapters', actId);
-  const n = await askName(c, 'غيّر الاسم');
+  const c0 = await DB.get('chapters', actId);
+  const n = await askName(c0, 'غيّر الاسم');
   if (!n) return;
-  const langChanged = n.lang && n.lang !== (c.lang || 'en');
-  c.series = n.series || 'بدون اسم'; c.chap = n.chap; c.lang = n.lang || c.lang; c.updated = Date.now();
-  await DB.put('chapters', c);
+  const langChanged = n.lang && n.lang !== (c0.lang || 'en');
+  const c = await locked(async () => {
+    const c = await DB.get('chapters', c0.id);
+    if (!c) return c0;
+    c.series = n.series || 'بدون اسم'; c.chap = n.chap; c.lang = n.lang || c.lang; c.updated = Date.now();
+    await DB.put('chapters', c);
+    return c;
+  });
   if (openCh === c.id) updateChHead(c); else drawLibrary();
   if (langChanged) {   // new language: read the pages again
     const ps = (await DB.pagesOf(c.id)).sort((a, b) => a.idx - b.idx);
@@ -1332,6 +1496,8 @@ $('demo').onclick = async () => {
 };
 
 // ---------- start: open the right view and finish anything left half-done ----------
+$('sm-p').value = SMART[S.smart] ? S.smart : '';
+smUI();
 (async () => {
   route();
   try {
