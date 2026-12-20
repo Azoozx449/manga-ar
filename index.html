@@ -304,7 +304,7 @@ function download(blob, name) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-const chName = c => (c.series || 'بدون اسم') + (c.chap ? ' · فصل ' + c.chap : '') + (c.lang && c.lang !== 'en' ? ' · ' + LANGS[c.lang].name : '');
+const chName = c => (c.series || 'بدون اسم') + (c.chap ? ' · فصل ' + c.chap : '') + (c.lang && c.lang !== 'en' && c.id !== 'loose' && c.id !== 'inbox' ? ' · ' + LANGS[c.lang].name : '');
 const safe = s => String(s).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'manga';
 
 // ---------- database (stays on this phone) ----------
