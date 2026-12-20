@@ -35,6 +35,7 @@ header{padding:18px 0 6px;display:flex;align-items:center;gap:10px}
 header h1{font:800 30px/1.05 Tajawal,sans-serif;margin:0;flex:1}
 header h1 b{color:var(--acc)}
 #back{flex:none;padding:8px 14px}
+header .lang{flex:none;width:auto;padding:8px 10px;font-weight:700;min-height:44px}
 #bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
 #msg{font-size:14px;color:var(--dim)}
 .prog{height:8px;background:var(--pan);border-radius:8px;overflow:hidden;margin-top:6px}
@@ -43,6 +44,7 @@ header h1 b{color:var(--acc)}
 <header class="w">
 <button id="back" hidden>→ المكتبة</button>
 <h1>مترجم <b>المانجا</b></h1>
+<select id="s-lang" class="lang" aria-label="لغة المانجا" title="لغة المانجا"></select>
 </header>
 <div id="bar" class="w" hidden>
 <div id="msg"></div>
@@ -92,8 +94,6 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <details class="set">
 <summary>الإعدادات</summary>
 <div class="grid">
-<label>لغة المانجا (الافتراضية للفصول الجديدة)
-<select id="s-lang"></select></label>
 <fieldset>
 <legend>خدمات الترجمة اللي تشتغل مع بعض</legend>
 <label class="ck"><input type="checkbox" id="pv-g"> قوقل (الأفضل بين المجانية)</label>
