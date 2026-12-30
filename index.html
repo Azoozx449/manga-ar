@@ -116,6 +116,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 </select></label>
 <div id="sm-box" hidden>
 <label>المفتاح (API key)<input id="sm-key" type="password" autocomplete="off" spellcheck="false" dir="ltr"></label>
+<label>مفتاح ثاني (اختياري): يكمل الشغل لما الأول يوصل حده<input id="sm-key2" type="password" autocomplete="off" spellcheck="false" dir="ltr"></label>
 <label>النموذج<input id="sm-model" type="text" autocomplete="off" spellcheck="false" dir="ltr"></label>
 <p class="hint" id="sm-hint"></p>
 <button id="sm-test" type="button">جرّب المفتاح</button>
@@ -181,6 +182,14 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .pg figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px}
 .pg figcaption .nm{flex:1 1 140px;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
 .pg figcaption button{padding:8px 12px;font-size:14px}
+/* continuous reading: pages touch each other like one long strip; tap a page to show its buttons */
+#pages.cont{gap:0;margin-inline:-14px;padding-block:12px 60px}
+#pages.cont .pg{border:0;border-radius:0;background:none;position:relative}
+#pages.cont .pg .im{min-height:40px}
+#pages.cont .pg .st.ok{display:none}
+#pages.cont .pg figcaption{display:none;position:fixed;inset:auto 10px calc(10px + env(safe-area-inset-bottom)) 10px;max-width:880px;margin:0 auto;background:rgba(15,17,24,.95);border:1px solid var(--line);border-radius:14px;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#pages.cont .pg.open .im{outline:3px solid var(--acc,#ff5a36);outline-offset:-3px}
+#pages.cont .pg.open figcaption{display:flex}
 </style>
 <main id="v-ch" class="w" hidden>
 <h2 id="ch-title"></h2>
@@ -192,6 +201,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 </div>
 <div class="row">
 <button id="ch-bump" hidden>قدّم ترجمته على الباقي</button>
+<button id="ch-view"></button>
 <button id="ch-zip">حفظ ZIP</button>
 <button id="ch-more">خيارات</button>
 </div>
@@ -299,26 +309,33 @@ const smUI = () => {
   if (!k) return;
   const P = SMART[k];
   $('sm-key').value = (K[k] && K[k].key) || '';
+  $('sm-key2').value = (K[k] && K[k].key2) || '';
   $('sm-model').value = (K[k] && K[k].model) || P.model;
   $('sm-hint').textContent = P.hint + '. المفتاح ينحفظ في جوالك بس، وما يدخل في النسخة الاحتياطية.';
 };
 const smSave = () => {
   const k = $('sm-p').value;
   if (!k) return;
-  K[k] = {key: $('sm-key').value.trim(), model: $('sm-model').value.trim() || SMART[k].model};
+  K[k] = {key: $('sm-key').value.trim(), key2: $('sm-key2').value.trim(), model: $('sm-model').value.trim() || SMART[k].model};
   saveK(); smartFails = 0;
 };
 $('sm-p').onchange = () => { S.smart = $('sm-p').value; saveS(); smartFails = 0; smUI(); };
-$('sm-key').onchange = smSave; $('sm-model').onchange = smSave;
+$('sm-key').onchange = smSave; $('sm-key2').onchange = smSave; $('sm-model').onchange = smSave;
 $('sm-test').onclick = async () => {
   smSave();
   const k = S.smart, P = SMART[k], cfg = K[k] || {};
-  if (!cfg.key) { $('sm-res').textContent = 'حط المفتاح أول.'; return; }
+  const keys = [['المفتاح الأول', cfg.key], ['المفتاح الثاني', cfg.key2]].filter(x => x[1]);
+  if (!keys.length) { $('sm-res').textContent = 'حط المفتاح أول.'; return; }
   $('sm-test').disabled = true; $('sm-res').textContent = 'أجرّب…';
-  try {
-    const arr = parseList(await P.call(cfg.key, cfg.model, PROMPT('en', ["Hey! Don't touch that!", 'Spare me the lecture.'])));
-    $('sm-res').textContent = 'شغال ✓  ' + arr.join(' / ');
-  } catch (err) { $('sm-res').textContent = 'ما اشتغل: ' + err.message; }
+  const res = [];
+  for (const [name, key] of keys) {
+    try {
+      const arr = parseList(await P.call(key, cfg.model, PROMPT('en', ["Hey! Don't touch that!", 'Spare me the lecture.'])));
+      res.push(name + ': شغال ✓  ' + arr.join(' / '));
+    } catch (err) { res.push(name + ': ما اشتغل، ' + err.message); }
+  }
+  $('sm-res').textContent = res.join('\n');
+  $('sm-res').style.whiteSpace = 'pre-line';
   $('sm-test').disabled = false;
 };
 if (!LANGS[S.lang]) S.lang = 'en';
@@ -522,7 +539,13 @@ function addFig(p) {
   const f = {fig, img: fig.querySelector('img'), st: fig.querySelector('.st'), url: null, orig: false};
   figs.set(p.id, f);
   paintFig(p);
-  f.img.onclick = e => openEditor(p.id, e);
+  f.img.onclick = async e => {
+    if (await openEditor(p.id, e)) return;                 // tapped a bubble: edit it
+    if (!$('pages').classList.contains('cont')) return;
+    const was = fig.classList.contains('open');
+    document.querySelectorAll('#pages .pg.open').forEach(x => x.classList.remove('open'));
+    if (!was) fig.classList.add('open');
+  };
   fig.querySelector('figcaption').onclick = async e => {
     const a = e.target.dataset && e.target.dataset.a;
     if (!a) return;
@@ -822,22 +845,69 @@ async function ocrPage(p, w) {
     const g = c.getContext('2d', {willReadFrequently: true});
     g.drawImage(bmp, 0, y0, p.w, y1 - y0, 0, 0, c.width, c.height);
     const im = g.getImageData(0, 0, c.width, c.height);
+    const raw = new Uint8ClampedArray(im.data);
     const regs = {};
     keepTextOnly(im.data, c.width, c.height, Math.max(60, p.w * 0.07) * s, null, regs);
     g.putImageData(im, 0, 0);
-    const {data} = await w.recognize(c, {}, {blocks: true});
     const lo = y0 === 0 ? 0 : y0 + ov / 2, hi = y1 === p.h ? p.h : y1 - ov / 2;
-    for (const ln of linesOf(data)) {
-      const r = regs.pick(ln.x0, ln.y0, ln.x1, ln.y1), bx = regs.box(r);
-      const L = {x: ln.x0 / s, y: ln.y0 / s + y0, w: (ln.x1 - ln.x0) / s, h: (ln.y1 - ln.y0) / s, text: ln.text, conf: ln.conf,
-        reg: r ? chunk * 1e7 + r : 0, cb: bx ? {x: bx.x0 / s, y: y0 + bx.y0 / s, w: (bx.x1 - bx.x0) / s, h: (bx.y1 - bx.y0) / s} : null};
-      const cy = L.y + L.h / 2;
-      if (cy >= lo && cy < hi) lines.push(L);
+    const found = [];
+    const take = (data, regs, tag) => {
+      for (const ln of linesOf(data)) {
+        // the light-text pass skips lines the normal pass already has
+        if (tag && found.some(f => Math.min(f.x1, ln.x1) - Math.max(f.x0, ln.x0) > 0 && Math.min(f.y1, ln.y1) - Math.max(f.y0, ln.y0) > (ln.y1 - ln.y0) * 0.4)) continue;
+        found.push(ln);
+        const r = regs.pick(ln.x0, ln.y0, ln.x1, ln.y1), bx = regs.box(r);
+        const L = {x: ln.x0 / s, y: ln.y0 / s + y0, w: (ln.x1 - ln.x0) / s, h: (ln.y1 - ln.y0) / s, text: ln.text, conf: ln.conf,
+          reg: r ? chunk * 1e7 + tag * 5e6 + r : 0, cb: bx ? {x: bx.x0 / s, y: y0 + bx.y0 / s, w: (bx.x1 - bx.x0) / s, h: (bx.y1 - bx.y0) / s} : null};
+        const cy = L.y + L.h / 2;
+        if (cy >= lo && cy < hi) lines.push(L);
+      }
+    };
+    take((await w.recognize(c, {}, {blocks: true})).data, regs, 0);
+    // white letters on black boxes (narration in webtoons) vanish in the normal pass, because the black box is
+    // cleared as "not a letter"; when the area has a lot of black, read it again with the colours flipped
+    let darkPx = 0;
+    for (let i = 0; i < raw.length; i += 16) {
+      const v = raw[i] * 0.3 + raw[i + 1] * 0.59 + raw[i + 2] * 0.11;
+      if (v < 60) darkPx++;
     }
+    const extra = async (flip, thr, tag) => {
+      for (let i = 0; i < raw.length; i += 4) for (let k = 0; k < 3; k++) im.data[i + k] = flip ? 255 - raw[i + k] : raw[i + k];
+      for (let i = 3; i < raw.length; i += 4) im.data[i] = 255;
+      const r2 = {};
+      keepTextOnly(im.data, c.width, c.height, Math.max(60, p.w * 0.07) * s, null, r2, thr);
+      g.putImageData(im, 0, 0);
+      take((await w.recognize(c, {}, {blocks: true})).data, r2, tag);
+    };
+    // a low cut-off there: only the (flipped) letters count as ink, not a grey bubble around them
+    if (darkPx / (raw.length / 16) > 0.15) await extra(true, 80, 1);
+
     if (y1 === p.h) break;
   }
-  let bubbles = groupLines(lines).map(b => ({x: b.x, y: b.y, w: b.w, h: b.h, lh: b.lh, src: cleanText(b.lines.map(l => l.text)), on: true, cb: (b.lines.find(l => l.cb) || {}).cb || null}));
-  bubbles = dedupe(bubbles.filter(b => /[a-z]{2}/i.test(b.src)));
+  let bubbles = groupLines(lines).map(g => {
+    // a group that sits in a closed bubble keeps only the lines inside that bubble (stray sound effects beside it drop out)
+    const cb = (g.lines.find(l => l.cb) || {}).cb || null;
+    let ls = g.lines;
+    if (cb) {
+      const m = Math.max(4, g.lh * 0.5);
+      const inn = ls.filter(l => { const cx = l.x + l.w / 2, cy = l.y + l.h / 2; return cx > cb.x - m && cx < cb.x + cb.w + m && cy > cb.y - m && cy < cb.y + cb.h + m; });
+      if (inn.length) ls = inn;
+    }
+    const x0 = Math.min(...ls.map(l => l.x)), y0 = Math.min(...ls.map(l => l.y));
+    const x1 = Math.max(...ls.map(l => l.x + l.w)), y1 = Math.max(...ls.map(l => l.y + l.h));
+    return {x: x0, y: y0, w: x1 - x0, h: y1 - y0, lh: g.lh, conf: g.conf, src: cleanText(ls.map(l => l.text)), on: true, cb};
+  });
+  const hs = lines.map(l => l.h).sort((a, b) => a - b), medH = hs[hs.length >> 1] || 20;
+  bubbles = dedupe(bubbles.filter(b => {
+    if (!/[a-z]{2}/i.test(b.src)) return false;
+    if (b.cb) return true;
+    // huge letters drawn on the art are a sound effect (SCRATCH, BOOM); big words on plain paper (HAH? in a box) stay
+    if (!S.art && b.lh > medH * 2.2 && plainAround(bmp, b) < 0.45) return false;
+    const words = b.src.match(/[a-z]{3,}/gi) || [];   // outside a bubble: a logo or a scribble on the art reads as 2-3 odd letters
+    return words.length >= 2 || (words.length === 1 && (words[0].length >= 4 || b.conf >= 85));
+  }));
+  await rereadMissed(bmp, bubbles, w);
+  bubbles = mergeOverlaps(bubbles);
   for (const b of bubbles) analyzeBg(bmp, b);
   if (!S.art) bubbles = bubbles.filter(b => b.kind !== 'art');
   bmp.close && bmp.close();
@@ -940,7 +1010,7 @@ function blocksOf(comps, f, bubbleOf) {
 async function finishPage(p) {
   p._wasDone = p.done;
   if (p.bubbles.length) {
-    setPageSt(p, 'النص جاهز، أترجم ' + p.bubbles.length + ' فقاعة' + (S.smart && K[S.smart] && K[S.smart].key && smartFails < 3 ? ' (ذكي)…' : '…'));
+    setPageSt(p, 'النص جاهز، أترجم ' + p.bubbles.length + ' فقاعة' + (S.smart && K[S.smart] && (K[S.smart].key || K[S.smart].key2) && smartFails < 3 ? ' (ذكي)…' : '…'));
     await smartTranslate(p.bubbles, p.lang);
     await translateAll(p.bubbles, p.lang);
     const bad = p.bubbles.filter(b => b.err);
@@ -956,14 +1026,14 @@ async function finishPage(p) {
 
 // Turn the page black/white and wipe every shape too big to be a letter
 // (bubble outlines, panel borders, long art lines) so the reader only sees text.
-function keepTextOnly(d, w, h, maxG, comps, regs) {
+function keepTextOnly(d, w, h, maxG, comps, regs, thr = 128) {
   const N = w * h, lab = new Int32Array(N);
   let par = new Int32Array(1024), next = 1;
   const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
   const uni = (a, b) => { a = find(a); b = find(b); if (a !== b) { if (a < b) par[b] = a; else par[a] = b; } };
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const o = i * 4;
-    if (0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2] >= 128) continue;
+    if (0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2] >= thr) continue;
     const L = x > 0 ? lab[i - 1] : 0;
     const U = y > 0 ? lab[i - w] : 0;
     const UL = x > 0 && y > 0 ? lab[i - w - 1] : 0;
@@ -1038,18 +1108,120 @@ function keepTextOnly(d, w, h, maxG, comps, regs) {
   if (comps) for (let r = 1; r < next; r++) if (par[r] === r && x1[r] >= 0 && keep(r)) comps.push([x0[r], y0[r], x1[r] + 1, y1[r] + 1, regs ? regs.pick(x0[r], y0[r], x1[r] + 1, y1[r] + 1) : 0]);
 }
 
-function linesOf(data) {
+// The whole-page read sometimes skips a line of a bubble (often the first or the last one). Read the area
+// around each bubble again as one block, and keep the extra lines that run on from the ones already read.
+async function rereadMissed(bmp, bubbles, w) {
+  const todo = [];
+  for (const b of bubbles) {
+    const lh = b.lh || 20;
+    let r = b.cb && b.cb.w * b.cb.h < b.w * b.h * 12 ? {...b.cb}
+      : {x: b.x - lh * 1.2, y: b.y - lh * 2.6, w: b.w + lh * 2.4, h: b.h + lh * 5.2};
+    r.x = Math.max(0, r.x); r.y = Math.max(0, r.y);
+    r.w = Math.min(bmp.width - r.x, r.w); r.h = Math.min(bmp.height - r.y, r.h);
+    if (r.w < 8 || r.h < 8) continue;
+    const k = Math.max(1, Math.min(3, 40 / Math.max(8, lh)));   // letters about 40px tall
+    const W = Math.round(r.w * k), H = Math.round(r.h * k);
+    const c = canvasOf(W, H), g = c.getContext('2d', {willReadFrequently: true});
+    g.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, W, H);
+    const im = g.getImageData(0, 0, W, H), d = im.data;
+    let outside = 0;
+    const tx0 = (b.x - r.x) * k - 6, ty0 = (b.y - r.y) * k - 6, tx1 = (b.x + b.w - r.x) * k + 6, ty1 = (b.y + b.h - r.y) * k + 6;
+    keepTextOnly(d, W, H, Math.max(60, lh * k * 2.2), null, {});
+    for (let y = 1; y < H; y += 2) for (let x = 1; x < W; x += 2) {
+      if (x >= tx0 && x < tx1 && y >= ty0 && y < ty1) continue;
+      const o = (y * W + x) * 4;
+      if (d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11 < 110) outside++;
+    }
+    if (outside < 25) continue;                                   // nothing left unread around it
+    g.putImageData(im, 0, 0);
+    todo.push({b, c, k, r});
+  }
+  if (!todo.length) return;
+  await w.setParameters({tessedit_pageseg_mode: '6'});
+  try {
+    for (const {b, c, k, r} of todo) {
+      const {data} = await w.recognize(c, {}, {blocks: true});
+      const all = linesOf(data, 12).map(l => ({x: r.x + l.x0 / k, y: r.y + l.y0 / k, w: (l.x1 - l.x0) / k, h: (l.y1 - l.y0) / k, text: l.text, conf: l.conf}));
+      // start from the lines that sit where the bubble was read, then grow up and down line by line
+      const set = all.filter(l => { const cy = l.y + l.h / 2; return l.conf >= 55 && cy > b.y && cy < b.y + b.h; });
+      if (!set.length) continue;
+      let grew = true;
+      while (grew) {
+        grew = false;
+        const y0 = Math.min(...set.map(l => l.y)), y1 = Math.max(...set.map(l => l.y + l.h));
+        const x0 = Math.min(...set.map(l => l.x)), x1 = Math.max(...set.map(l => l.x + l.w));
+        const lh = set.reduce((a, l) => a + l.h, 0) / set.length;
+        for (const l of all) {
+          if (set.includes(l) || l.h > lh * 1.8 || l.h < lh * 0.55) continue;
+          if (l.conf < 55 && !/^[a-z'".,!?\u2026\u201c\u201d-]+$/i.test(l.text.replace(/\s+/g, ''))) continue;   // a weak read must at least look like a word
+          const gap = l.y > y1 ? l.y - y1 : y0 - (l.y + l.h);
+          const ov = Math.min(x1, l.x + l.w) - Math.max(x0, l.x);
+          if (gap < lh * 0.9 && ov > Math.min(l.w, x1 - x0) * 0.3) { set.push(l); grew = true; }
+        }
+      }
+      set.sort((p, q) => p.y - q.y);
+      const txt = cleanText(set.map(l => l.text));
+      const n = t => (t.match(/[a-z]/gi) || []).length;
+      if (n(txt) < n(b.src) + 3) continue;
+      const nx = Math.min(b.x, ...set.map(l => l.x)), ny = Math.min(b.y, ...set.map(l => l.y));
+      b.w = Math.max(b.x + b.w, ...set.map(l => l.x + l.w)) - nx; b.h = Math.max(b.y + b.h, ...set.map(l => l.y + l.h)) - ny;
+      b.x = nx; b.y = ny; b.src = txt;
+    }
+  } finally { await w.setParameters({tessedit_pageseg_mode: '11'}); }
+}
+
+// after the second read a bubble can grow over the piece of text that was read as its own entry: join them
+// share of plain white or plain black around a piece of text (a box, a bubble or the page margin)
+function plainAround(bmp, b) {
+  const m = b.lh * 0.6;
+  const x = Math.max(0, Math.floor(b.x - m)), y = Math.max(0, Math.floor(b.y - m));
+  const w = Math.min(bmp.width - x, Math.ceil(b.w + m * 2)), h = Math.min(bmp.height - y, Math.ceil(b.h + m * 2));
+  if (w < 2 || h < 2) return 1;
+  const c = canvasOf(w, h), g = c.getContext('2d', {willReadFrequently: true});
+  g.drawImage(bmp, x, y, w, h, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  let lt = 0, dk = 0, n = 0;
+  for (let yy = 0; yy < h; yy += 2) for (let xx = 0; xx < w; xx += 2) {
+    const px = xx + x, py = yy + y;
+    if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) continue;   // only the ring around the letters
+    const o = (yy * w + xx) * 4, v = d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11;
+    n++; if (v > 225) lt++; else if (v < 30) dk++;
+  }
+  return n ? Math.max(lt, dk) / n : 1;
+}
+
+function mergeOverlaps(bs) {
+  bs = bs.slice().sort((a, b) => a.y - b.y);
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+    const a = bs[i], b = bs[j];
+    const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    if (ix <= 0 || iy <= 0 || ix * iy < Math.min(a.w * a.h, b.w * b.h) * 0.2) continue;
+    // stitch the texts where the end of one repeats the start of the other
+    const wa = a.src.split(' '), wb = b.src.split(' ');
+    const key = w => w.toLowerCase().replace(/[^a-z0-9]/g, '');
+    let k = Math.min(wa.length, wb.length);
+    while (k > 0 && wa.slice(-k).map(key).join(' ') !== wb.slice(0, k).map(key).join(' ')) k--;
+    a.src = wa.concat(wb.slice(k)).join(' ');
+    const x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h);
+    a.x = Math.min(a.x, b.x); a.y = Math.min(a.y, b.y); a.w = x1 - a.x; a.h = y1 - a.y;
+    a.cb = a.cb || b.cb;
+    bs.splice(j, 1); j = i;
+  }
+  return bs;
+}
+
+function linesOf(data, minConf = 55) {
   const out = [];
   const paras = (data.blocks || []).flatMap(b => b.paragraphs || []);
   const lines = paras.length ? paras.flatMap(pa => pa.lines || []) : (data.lines || []);
   for (const ln of lines) {
-    const words = (ln.words || []).filter(wd => wd.confidence >= 40 && wd.text.trim());
+    const words = (ln.words || []).filter(wd => wd.confidence >= Math.min(40, minConf) && wd.text.trim());
     if (!words.length) continue;
     const text = words.map(wd => wd.text).join(' ').replace(/\s+/g, ' ').trim();
     const letters = (text.match(/[A-Za-z]/g) || []).length;
     const chars = text.replace(/[\s.,!?'"\u2026\-\u2013\u2014]/g, '').length || 1;
     const conf = words.reduce((a, wd) => a + wd.confidence, 0) / words.length;
-    if (letters < 2 || letters / chars < 0.6 || conf < 55) continue;
+    if (letters < 2 || letters / chars < 0.6 || conf < minConf) continue;
     const bb = {x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity};
     for (const wd of words) {
       bb.x0 = Math.min(bb.x0, wd.bbox.x0); bb.y0 = Math.min(bb.y0, wd.bbox.y0);
@@ -1071,20 +1243,33 @@ function groupLines(lines) {
     const h = Math.max(a.h, b.h);
     if (h / Math.min(a.h, b.h) > 1.9) continue;
     if (a.reg && b.reg && a.reg !== b.reg) continue;      // different bubbles
+    // a line inside a closed bubble never pairs with a stray line from outside that bubble
+    const outOf = (l, c) => { const cx = l.x + l.w / 2, cy = l.y + l.h / 2; return cx < c.x || cx > c.x + c.w || cy < c.y || cy > c.y + c.h; };
+    if ((a.cb && !b.cb && outOf(b, a.cb)) || (b.cb && !a.cb && outOf(a, b.cb))) continue;
     const vgap = Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h);
     const xov = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
     const stacked = vgap < h * 0.85 && vgap > -h * 0.5 && xov > -h * 0.3;
-    const sameRow = vgap <= -h * 0.5 && xov > -h * 1.2;
+    // pieces of one line split by the reader: same height, same top, a word-gap apart (not two bubbles side by side)
+    const sameRow = vgap <= -h * 0.5 && xov > -h * 0.7 && Math.abs(a.y - b.y) < h * 0.35;
     if (stacked || sameRow) par[find(i)] = find(j);
   }
+  // every line inside one bubble belongs to one entry, even when the lines sit apart: two entries in one bubble
+  // would each wipe the whole bubble and the last one would erase the other's Arabic
+  const sub = lines.map((_, i) => find(i));
+  const subTop = {}, subLeft = {};
+  lines.forEach((l, i) => { const k = sub[i]; subTop[k] = Math.min(subTop[k] ?? 1e9, l.y); subLeft[k] = Math.min(subLeft[k] ?? 1e9, l.x); });
+  const firstOf = {};
+  lines.forEach((l, i) => { if (l.reg && l.cb) { if (firstOf[l.reg] === undefined) firstOf[l.reg] = i; else par[find(i)] = find(firstOf[l.reg]); } });
   const groups = {};
-  lines.forEach((l, i) => (groups[find(i)] ||= []).push(l));
+  lines.forEach((l, i) => { l._sub = sub[i]; (groups[find(i)] ||= []).push(l); });
   return Object.values(groups).map(ls => {
-    ls.sort((a, b) => (Math.abs(a.y - b.y) < Math.min(a.h, b.h) * 0.5 ? a.x - b.x : a.y - b.y));
+    // reading order: block by block (top first, then left), and line by line inside each block
+    ls.sort((a, b) => a._sub !== b._sub ? (Math.abs(subTop[a._sub] - subTop[b._sub]) > Math.min(a.h, b.h) ? subTop[a._sub] - subTop[b._sub] : subLeft[a._sub] - subLeft[b._sub])
+      : (Math.abs(a.y - b.y) < Math.min(a.h, b.h) * 0.5 ? a.x - b.x : a.y - b.y));
     const x0 = Math.min(...ls.map(l => l.x)), y0 = Math.min(...ls.map(l => l.y));
     const x1 = Math.max(...ls.map(l => l.x + l.w)), y1 = Math.max(...ls.map(l => l.y + l.h));
     const lh = ls.reduce((a, l) => a + l.h, 0) / ls.length;
-    return {x: x0, y: y0, w: x1 - x0, h: y1 - y0, lh, lines: ls};
+    return {x: x0, y: y0, w: x1 - x0, h: y1 - y0, lh, lines: ls, conf: ls.reduce((a, l) => a + (l.conf || 0), 0) / ls.length};
   });
 }
 
@@ -1200,7 +1385,7 @@ const SMART = {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({contents: [{role: 'user', parts: [{text: prompt}]}], generationConfig: {responseMimeType: 'application/json'}})});
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(errMsg(r.status, j.error && j.error.message));
+      if (!r.ok) throw Object.assign(new Error(errMsg(r.status, j.error && j.error.message)), {status: r.status});
       return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || '').join('');
     }},
   openai: {model: 'gpt-5-mini', hint: 'المفتاح من platform.openai.com، ويحتاج رصيد مشحون',
@@ -1209,7 +1394,7 @@ const SMART = {
         method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key},
         body: JSON.stringify({model, messages: [{role: 'user', content: prompt}], response_format: {type: 'json_object'}})});
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(errMsg(r.status, j.error && j.error.message));
+      if (!r.ok) throw Object.assign(new Error(errMsg(r.status, j.error && j.error.message)), {status: r.status});
       return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     }},
   claude: {model: 'claude-haiku-5-5', hint: 'المفتاح من console.anthropic.com، ويحتاج رصيد مشحون',
@@ -1218,7 +1403,7 @@ const SMART = {
         method: 'POST', headers: {'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'},
         body: JSON.stringify({model, max_tokens: 4000, messages: [{role: 'user', content: prompt}]})});
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(errMsg(r.status, j.error && j.error.message));
+      if (!r.ok) throw Object.assign(new Error(errMsg(r.status, j.error && j.error.message)), {status: r.status});
       return (j.content || []).map(x => x.text || '').join('');
     }}
 };
@@ -1237,17 +1422,31 @@ function parseList(txt) {
 }
 let smartActive = 0, smartFails = 0;
 const smartWait = [];
+// a key that hit its limit rests 15 minutes; meanwhile the other key carries the work
+const spent = {};
+const liveKeys = cfg => [cfg.key, cfg.key2].filter(x => x && !(spent[x] && Date.now() - spent[x] < 15 * 60000));
 // fills b.ar for the bubbles it manages; anything left empty is finished by the free services
 async function smartTranslate(items, lang) {
   const k = S.smart, P = SMART[k], cfg = K[k] || {};
-  if (!P || !cfg.key || smartFails >= 3) return;
+  if (!P || !liveKeys(cfg).length || smartFails >= 3) return;
   const todo = items.filter(b => !b.skip && (!b.ar || b.err));
   if (!todo.length) return;
   while (smartActive >= 2) await new Promise(r => smartWait.push(r));
   smartActive++;
   try {
     const src = todo.map(b => b.src);
-    const arr = parseList(await P.call(cfg.key, cfg.model || P.model, PROMPT(LANGS[lang] ? lang : 'en', src)));
+    let txt, last;
+    for (const key of liveKeys(cfg)) {
+      try { txt = await P.call(key, cfg.model || P.model, PROMPT(LANGS[lang] ? lang : 'en', src)); break; }
+      catch (err) {
+        last = err;
+        if (err.status !== 429) throw err;
+        spent[key] = Date.now();
+        if (liveKeys(cfg).length) status('مفتاح وصل حده، كملت بالمفتاح الثاني ✓');
+      }
+    }
+    if (txt === undefined) throw last || new Error('ما فيه مفتاح شغال');
+    const arr = parseList(txt);
     if (arr.length !== src.length) throw new Error('رجّع عدد ترجمات غير عدد الفقاعات');
     todo.forEach((b, i) => {
       if (arr[i]) { b.ar = arr[i]; b.err = null; b.by = k; }
@@ -1255,6 +1454,10 @@ async function smartTranslate(items, lang) {
     });
     smartFails = 0;
   } catch (err) {
+    if (err.status === 429 && !liveKeys(cfg).length) {   // every key is at its limit: rest, don't count it as broken
+      status('كل المفاتيح وصلت حدها. الصفحات تكمل بالمجانية، والذكية ترجع تلقائيًا بعد ربع ساعة.');
+      return;
+    }
     smartFails++;
     status('الترجمة الذكية: ' + err.message + (smartFails >= 3 ? '. وقفتها لين تعدّل الإعدادات، والباقي يكمل بالمجانية.' : '. هذي الصفحة كملت بالمجانية.'));
   } finally {
@@ -1340,6 +1543,34 @@ function eraseText(g, b) {
     return (x >= tx0 && x < tx1 && y >= ty0 && y < ty1) || ((x - ex) / rx) ** 2 + ((y - ey) / ry) ** 2 <= 1;   // the text itself always counts
   };
   const bgLike = i => { const v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; return (dark ? v < 70 : v > 185) && inOval(i); };
+  // a shaded bubble (grey, gradient, glossy) has no plain white to flood: paint the text box over with the
+  // colours around it instead, blending from its edges, so the shading carries on under the new text
+  {
+    const bw = tx1 - tx0, bh = ty1 - ty0;
+    let plainPx = 0;
+    for (let y = ty0; y < ty1; y++) for (let x = tx0; x < tx1; x++) if (bgLike(y * W + x)) plainPx++;
+    if (bw > 2 && bh > 2 && plainPx < bw * bh * 0.35) {
+      const at = (x, y) => { x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y)); return (y * W + x) * 4; };
+      const src = new Uint8ClampedArray(d);
+      // sample each edge a few pixels outside the box, taking the median of 5 so stray letter bits don't streak
+      const edge = (x, y, dx, dy, k) => { const v = []; for (let t = -2; t <= 2; t++) v.push(src[at(x + dy * t, y + dx * t) + k]); v.sort((a, b) => a - b); return v[2]; };
+      let sum = [0, 0, 0], cnt = 0;
+      for (let y = ty0; y < ty1; y++) for (let x = tx0; x < tx1; x++) {
+        const fx = (x - tx0 + 0.5) / bw, fy = (y - ty0 + 0.5) / bh, o = (y * W + x) * 4;
+        for (let k = 0; k < 3; k++) {
+          const h = edge(tx0 - 3, y, 0, 1, k) * (1 - fx) + edge(tx1 + 2, y, 0, 1, k) * fx;
+          const v = edge(x, ty0 - 3, 1, 0, k) * (1 - fy) + edge(x, ty1 + 2, 1, 0, k) * fy;
+          d[o + k] = (h + v) / 2; sum[k] += d[o + k];
+        }
+        d[o + 3] = 255; cnt++;
+      }
+      const m = sum.map(v => Math.round(v / cnt));
+      b.fill = 'rgb(' + m.join(',') + ')';
+      b.fgSoft = 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2] > 128 ? '#111' : '#fff';
+      g.putImageData(im, L.x0, L.y0);
+      return;
+    }
+  }
   const M = new Uint8Array(n), st = [];
   for (let y = tb.y0 - L.y0; y < tb.y1 - L.y0; y++) for (let x = tb.x0 - L.x0; x < tb.x1 - L.x0; x++) { const i = y * W + x; if (!M[i] && bgLike(i)) { M[i] = 1; st.push(i); } }
   while (st.length) {
@@ -1354,8 +1585,14 @@ function eraseText(g, b) {
     const i = st.pop(), x = i % W;
     for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && !M[j] && !out[j]) { out[j] = 1; st.push(j); }
   }
+  // letters the reader found sit inside the text box; if a lot of lettering sits outside it, the reader missed
+  // some lines, so leave those visible instead of wiping words that never got translated
+  let inside = 0, outside = 0;
+  for (let i = 0; i < n; i++) if (!M[i] && !out[i]) { const x = i % W, y = (i / W) | 0; if (x >= tx0 && x < tx1 && y >= ty0 && y < ty1) inside++; else outside++; }
+  const keepMissed = outside > Math.max(40, inside * 0.25);
+  const inTb = i => { const x = i % W, y = (i / W) | 0; return x >= tx0 && x < tx1 && y >= ty0 && y < ty1; };
   const c = (b.bg.match(/\d+/g) || [255, 255, 255]).map(Number);
-  for (let i = 0; i < n; i++) if (M[i] || !out[i]) { d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
+  for (let i = 0; i < n; i++) if (M[i] || (!out[i] && (!keepMissed || inTb(i)))) { d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
   g.putImageData(im, L.x0, L.y0);
 }
 
@@ -1389,8 +1626,8 @@ function drawBubble(g, b, f) {
   let y = cy - (lines.length * lh) / 2 + lh / 2;
   g.lineJoin = 'round';
   g.lineWidth = Math.max(2, fs * 0.2);
-  g.strokeStyle = b.bg;
-  g.fillStyle = b.fg;
+  g.strokeStyle = b.fill || b.bg;
+  g.fillStyle = b.fgSoft || b.fg;
   for (const l of lines) { if (b.kind === 'art') g.strokeText(l, cx, y); g.fillText(l, cx, y); y += lh; }
 }
 
@@ -1451,13 +1688,14 @@ async function openEditor(pid, e) {
   const bmpW = f.img.naturalWidth, bmpH = f.img.naturalHeight;
   const x = (e.clientX - r.left) * bmpW / r.width, y = (e.clientY - r.top) * bmpH / r.height;
   const b = p.bubbles.find(b => x >= b.x - b.pad * 2 && x <= b.x + b.w + b.pad * 2 && y >= b.y - b.pad * 2 && y <= b.y + b.h + b.pad * 2);
-  if (!b) return;
+  if (!b) return false;
   edP = p; edB = b;
   $('ed-src').textContent = b.src;
   $('ed-src').dir = 'auto';
   $('ed-ar').value = b.ar || '';
   $('ed-off').textContent = b.on ? 'رجّع الأصل' : 'رجّع الترجمة';
   $('ed').showModal();
+  return true;
 }
 const saveEdit = async () => { edP.out = await render(edP); edP._wasDone = true; await savePage(edP); };
 $('ed-x').onclick = () => $('ed').close();
@@ -1484,6 +1722,13 @@ async function openActions(id) {
   $('act').showModal();
 }
 $('ch-more').onclick = () => openCh && openActions(openCh);
+const paintView = () => {
+  const cont = S.cont !== false;
+  $('pages').classList.toggle('cont', cont);
+  $('ch-view').textContent = cont ? 'عرض بالبطاقات' : 'عرض متصل';
+};
+$('ch-view').onclick = () => { S.cont = S.cont === false; saveS(); paintView(); };
+paintView();
 $('ch-bump').onclick = async () => { if (openCh && bump(openCh)) { status('قدّمت ترجمة هذا على الباقي ✓'); $('ch-bump').hidden = true; } };
 $('act-x').onclick = () => $('act').close();
 $('act-open').onclick = () => { $('act').close(); location.hash = 'ch-' + actId; };
