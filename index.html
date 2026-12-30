@@ -113,6 +113,21 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <details class="set">
 <summary>الإعدادات</summary>
 <div class="grid">
+<fieldset id="acct">
+<legend>الحساب (نفس حسابات GameVault)</legend>
+<div id="ac-out">
+<p class="hint">سجّل الدخول عشان إعداداتك وقائمة الترجمة الذكية بمفاتيحها تنتقل معك لأي جهاز، ومنها تطبيق الفصول. مكتبة الفصول تظل على الجهاز.</p>
+<label>الإيميل<input id="ac-email" type="email" autocomplete="username" dir="ltr"></label>
+<label>كلمة السر<input id="ac-pass" type="password" autocomplete="current-password" dir="ltr"></label>
+<button id="ac-in" type="button">سجّل الدخول</button>
+</div>
+<div id="ac-on" hidden>
+<p style="margin:4px 0">مسجّل بـ <b id="ac-who" dir="ltr"></b></p>
+<p class="hint" id="ac-st"></p>
+<div class="sm-btns"><button id="ac-sync" type="button">زامن الحين</button><button id="ac-outb" type="button">اطلع من الحساب</button></div>
+</div>
+<p class="hint" id="ac-msg" aria-live="polite"></p>
+</fieldset>
 <label>لغة المانجا
 <select id="s-lang"></select></label>
 <fieldset>
@@ -134,6 +149,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <option value="openrouter">OpenRouter (فيه موديلات مجانية)</option>
 <option value="openai">OpenAI</option>
 <option value="claude">Claude</option>
+<option value="github">GitHub Models (يحتاج تسجيل الدخول)</option>
+<option value="deepl">DeepL (يحتاج تسجيل الدخول)</option>
 </select></label>
 <label>المفتاح (API key)<input id="sm-key" type="password" autocomplete="off" spellcheck="false" dir="ltr"></label>
 <label>النموذج<input id="sm-model" type="text" autocomplete="off" spellcheck="false" dir="ltr"></label>
@@ -292,7 +309,8 @@ const $ = id => document.getElementById(id);
 const LIBS = {
   zip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
   pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-  pdfw: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+  pdfw: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  sb: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js'
 };
 const FONTS = {Cairo: '800 #px Cairo', Lalezar: '400 #px Lalezar', Tajawal: '800 #px Tajawal'};
 const IMG_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
@@ -312,7 +330,7 @@ for (const id of ['s-lang', 'nm-l']) for (const [k, v] of Object.entries(LANGS))
 const S = {provs: ['g', 'g2'], readers: 2, lang: 'en', smart: '', email: '', font: 'Cairo', scale: 100, art: false, store: 'layer'};
 try { Object.assign(S, JSON.parse(localStorage.getItem('mt-set') || '{}')); } catch (e) {}
 if (!Array.isArray(S.provs) || !S.provs.length) S.provs = ['g', 'g2'];
-const saveS = () => { try { localStorage.setItem('mt-set', JSON.stringify(S)); } catch (e) {} };
+const saveS = () => { try { localStorage.setItem('mt-set', JSON.stringify(S)); } catch (e) {} schedulePush(); };
 PKEYS.forEach(k => { $('pv-' + k).checked = S.provs.includes(k); });
 const provChange = () => {
   const p = PKEYS.filter(k => $('pv-' + k).checked);
@@ -325,7 +343,7 @@ $('s-readers').value = String(S.readers);
 // Keys live only in this phone's browser, apart from the library and its backups.
 let SM = null;
 try { SM = JSON.parse(localStorage.getItem('mt-smart') || 'null'); } catch (e) {}
-const saveSM = () => { try { localStorage.setItem('mt-smart', JSON.stringify(SM)); } catch (e) {} };
+const saveSM = () => { try { localStorage.setItem('mt-smart', JSON.stringify(SM)); } catch (e) {} schedulePush(); };
 const smId = () => Math.random().toString(36).slice(2, 10);
 if (!Array.isArray(SM)) {
   // first run with the list: bring over the keys saved the old way (one service, a key and a second key)
@@ -405,7 +423,8 @@ $('sm-test').onclick = async () => {
   if (!key) { $('sm-res').textContent = 'حط المفتاح أول.'; return; }
   $('sm-test').disabled = true; $('sm-res').textContent = 'أجرّب…';
   try {
-    const arr = parseList(await P.call(key, $('sm-model').value.trim() || P.model, PROMPT('en', ["Hey! Don't touch that!", 'Spare me the lecture.'])));
+    const src = ["Hey! Don't touch that!", 'Spare me the lecture.'], model = $('sm-model').value.trim() || P.model;
+    const arr = P.list ? await P.list(key, model, src, 'en') : parseList(await P.call(key, model, PROMPT('en', src)));
     $('sm-res').textContent = 'شغال ✓  ' + arr.join(' / ');
   } catch (err) { $('sm-res').textContent = 'ما اشتغل: ' + err.message; }
   $('sm-test').disabled = false;
@@ -1491,6 +1510,20 @@ const SMART = {
       if (!r.ok) throw Object.assign(new Error(errMsg(r.status, j.error && j.error.message)), {status: r.status});
       return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     }},
+  // these two refuse calls from a web page, so they go through a small function in the account's Supabase project
+  github: {name: 'GitHub Models', model: 'openai/gpt-4.1-mini', hint: 'مفتاح GitHub (fine-grained) بصلاحية Models: Read بس، وكل شي ثاني مقفل. يحتاج تسجيل الدخول في الأداة',
+    async call(key, model, prompt) {
+      const {r, j} = await viaProxy({kind: 'github', key, model, messages: [{role: 'user', content: prompt}]});
+      if (!r.ok) throw Object.assign(new Error(errMsg(r.status, (j.error && (j.error.message || j.error)) || j.message)), {status: r.status});
+      return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    }},
+  deepl: {name: 'DeepL', model: '-', hint: 'مفتاح DeepL API (الخطة المجانية فيها 500 ألف حرف في الشهر). يترجم كل فقاعة لحالها مثل قوقل بس أقوى، وما يصلح أغلاط القراءة. يحتاج تسجيل الدخول في الأداة',
+    async list(key, model, src, lang) {
+      const code = {en: 'EN', ja: 'JA', zh: 'ZH', zht: 'ZH', ko: 'KO'}[lang] || 'EN';
+      const {r, j} = await viaProxy({kind: 'deepl', key, text: src, source: code});
+      if (!r.ok) throw Object.assign(new Error(errMsg(r.status, j.message || (j.error && j.error.message))), {status: r.status === 456 ? 429 : r.status});
+      return (j.translations || []).map(t => String(t.text || '').trim());
+    }},
   claude: {name: 'Claude', model: 'claude-haiku-5-5', hint: 'المفتاح من console.anthropic.com، ويحتاج رصيد مشحون',
     async call(key, model, prompt) {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -1534,7 +1567,8 @@ async function smartTranslate(items, lang) {
     for (const e of order) {
       tried++;
       try {
-        const a = parseList(await SMART[e.p].call(e.key, e.model || SMART[e.p].model, PROMPT(LANGS[lang] ? lang : 'en', src)));
+        const P = SMART[e.p], md = e.model || P.model, lg = LANGS[lang] ? lang : 'en';
+        const a = P.list ? await P.list(e.key, md, src, lg) : parseList(await P.call(e.key, md, PROMPT(lg, src)));
         if (a.length !== src.length) throw new Error('رجّع عدد ترجمات غير عدد الفقاعات');
         arr = a; used = e; break;
       } catch (err) {
@@ -2030,6 +2064,120 @@ $('demo').onclick = async () => {
   intake([new File([await toBlob(c, 'image/png')], 'demo-page.png', {type: 'image/png'})]);
 };
 
+// ---------- account: the GameVault Supabase project, in its own table (manga_settings), signed in apart from GameVault ----------
+const SB_URL = 'https://phflzkxzjqooowkybvlc.supabase.co';
+const SB_KEY = 'sb_publishable_uzodC8RTVsT37Gg5Ju_LfA_Q-zAWvMn';   // public key; each account reaches only its own row
+// var, not let: the settings code above calls schedulePush() while the page is still starting
+var sb = null, acUser = null, syncT = null, applying = false;
+async function sbClient() {
+  if (sb) return sb;
+  await loadScript(LIBS.sb);
+  // its own storage key, so signing in here never signs GameVault in or out (same site address)
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'manga-ar-auth', detectSessionInUrl: false}});
+  return sb;
+}
+const SYNC_S = ['provs', 'readers', 'lang', 'email', 'font', 'scale', 'art', 'store', 'cont'];
+const packSettings = () => ({v: 1, smart: SM, set: Object.fromEntries(SYNC_S.filter(k => k in S).map(k => [k, S[k]]))});
+const acMsg = t => { $('ac-msg').textContent = t || ''; };
+const acSt = t => { $('ac-st').textContent = t || ''; };
+function refreshSettingsUI() {
+  $('s-lang').value = S.lang;
+  PKEYS.forEach(k => { $('pv-' + k).checked = S.provs.includes(k); });
+  $('s-readers').value = String(S.readers);
+  $('s-email').value = S.email || ''; $('s-font').value = S.font;
+  $('s-scale').value = S.scale; $('s-sc-v').textContent = S.scale + '%'; $('s-art').checked = !!S.art;
+  $('s-store').value = S.store === 'full' ? 'full' : 'layer';
+  paintSM(); paintView();
+}
+function applySettings(d) {
+  applying = true;
+  try {
+    if (Array.isArray(d.smart)) { SM.length = 0; SM.push(...d.smart); saveSM(); }
+    if (d.set) { const store = S.store; Object.assign(S, d.set); saveS(); if (S.store !== store) convertStore(); }
+    smartFails = 0;
+    refreshSettingsUI(); pump();
+  } finally { applying = false; }
+}
+function schedulePush() {
+  if (applying || !acUser) return;
+  clearTimeout(syncT);
+  syncT = setTimeout(pushSettings, 1500);
+}
+async function pushSettings() {
+  if (!acUser) return;
+  try {
+    const c = await sbClient();
+    const {error} = await c.from('manga_settings').upsert({user_id: acUser.id, data: packSettings(), updated_at: new Date().toISOString()});
+    if (error) throw error;
+    acSt('إعداداتك محفوظة في الحساب ✓ ' + new Date().toLocaleTimeString('ar-SA', {hour: 'numeric', minute: '2-digit'}));
+  } catch (e) { acSt('ما قدرت أحفظ في الحساب: ' + e.message); }
+}
+// first sign-in on this device: what the account has, plus anything this device has that the account doesn't;
+// after that the account is the one copy (a service deleted on one phone goes from the other too)
+async function pullSettings() {
+  const c = await sbClient();
+  const {data, error} = await c.from('manga_settings').select('data').eq('user_id', acUser.id).maybeSingle();
+  if (error) throw error;
+  const first = localStorage.getItem('mt-synced-user') !== acUser.id;
+  const d = data && data.data;
+  if (d && (d.smart || d.set)) {
+    if (first) {
+      const have = new Set((d.smart || []).map(e => e.p + '|' + e.key));
+      d.smart = (d.smart || []).concat(SM.filter(e => !have.has(e.p + '|' + e.key)));
+    }
+    applySettings(d);
+    if (first) await pushSettings(); else acSt('نزّلت إعدادات حسابك ✓');
+  } else await pushSettings();
+  localStorage.setItem('mt-synced-user', acUser.id);
+}
+function paintAcct() {
+  $('ac-out').hidden = !!acUser; $('ac-on').hidden = !acUser;
+  if (acUser) $('ac-who').textContent = acUser.email || '';
+}
+async function onUser(u) {
+  acUser = u; paintAcct();
+  try { await pullSettings(); } catch (e) { acSt('ما قدرت أجيب إعداداتك: ' + e.message); }
+}
+$('ac-in').onclick = async () => {
+  const email = $('ac-email').value.trim(), password = $('ac-pass').value;
+  if (!email || !password) { acMsg('اكتب الإيميل وكلمة السر.'); return; }
+  $('ac-in').disabled = true; acMsg('أسجّل الدخول…');
+  try {
+    const c = await sbClient();
+    const {data, error} = await c.auth.signInWithPassword({email, password});
+    if (error) throw error;
+    $('ac-pass').value = ''; acMsg('');
+    await onUser(data.user);
+  } catch (e) { acMsg('ما قدرت أسجّل: ' + (/invalid login/i.test(e.message) ? 'الإيميل أو كلمة السر غلط' : e.message)); }
+  $('ac-in').disabled = false;
+};
+$('ac-outb').onclick = async () => {
+  try { const c = await sbClient(); await c.auth.signOut({scope: 'local'}); } catch (e) {}
+  acUser = null; paintAcct(); acSt(''); acMsg('طلعت من الحساب. إعداداتك ومفاتيحك باقية على هذا الجهاز.');
+};
+$('ac-sync').onclick = async () => { if (!acUser) return; acSt('أزامن…'); try { await pullSettings(); } catch (e) { acSt('ما قدرت أزامن: ' + e.message); } };
+// back on the page (from another app or phone): pick up changes made on the other device
+document.addEventListener('visibilitychange', () => { if (!document.hidden && acUser) pullSettings().catch(() => {}); });
+async function viaProxy(body) {
+  if (!acUser) throw Object.assign(new Error('هذي الخدمة تحتاج تسجّل الدخول في الأداة'), {status: 401});
+  const c = await sbClient();
+  const {data: {session}} = await c.auth.getSession();
+  if (!session) throw Object.assign(new Error('انتهى تسجيل الدخول، سجّل من جديد'), {status: 401});
+  const r = await fetch(SB_URL + '/functions/v1/manga-proxy', {method: 'POST',
+    headers: {'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + session.access_token}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  return {r, j};
+}
+async function acStart() {
+  paintAcct();
+  if (!localStorage.getItem('manga-ar-auth')) return;   // never signed in here: don't even load the library
+  try {
+    const c = await sbClient();
+    const {data: {session}} = await c.auth.getSession();
+    if (session && session.user) await onUser(session.user);
+  } catch (e) { acMsg('ما قدرت أتأكد من الحساب: ' + e.message); }
+}
+
 // ---------- bridge: the chapter-saver app hands a chapter over and gets each translated page back ----------
 // The app opens this page with ?bridge=1 and gives it an object named MangaBridge:
 //   getInfo()        -> JSON {key, series, chapter, lang, count}   (key: the same for the same chapter every time)
@@ -2103,6 +2251,7 @@ paintSM();
     for (const c of chs.sort((a, b) => a.created - b.created)) if (c.done < c.total) await enqueue(c.id);
   } catch (e) { status('المتصفح ما سمح بالحفظ المحلي: ' + e.message); }
   convertStore();
+  acStart();
   if (BR) bridgeStart().catch(e => { status('ما قدرت أستلم الفصل من التطبيق: ' + e.message); bridgeCall('failed', e.message); });
 })();
 }
