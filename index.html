@@ -140,6 +140,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <label>حجم الخط: <output id="s-sc-v">100%</output>
 <input id="s-scale" type="range" min="60" max="140" step="5" value="100"></label>
 <label class="ck"><input id="s-art" type="checkbox"> ترجم النص اللي فوق الرسم كمان (مو بس الفقاعات)</label>
+<label>طريقة حفظ الصفحات المترجمة
+<select id="s-store"><option value="layer">طبقة فقاعات شفافة فوق الأصل (توفر المساحة)</option><option value="full">صفحة كاملة مترجمة (ضعف المساحة)</option></select></label>
 </div>
 </details>
 
@@ -176,6 +178,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .pg{margin:0;background:var(--pan);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .pg .im{position:relative;background:#000;min-height:120px}
 .pg img{display:block;width:100%;height:auto;cursor:pointer}
+.pg .im img.lay{position:absolute;top:0;left:0;pointer-events:none}
 .pg .st{position:absolute;inset:auto 8px 8px auto;background:rgba(0,0,0,.75);color:#fff;font-size:13px;padding:4px 10px;border-radius:8px}
 .pg .st.ok{background:rgba(20,120,80,.85)}
 .pg .st.err{background:rgba(170,30,30,.9)}
@@ -286,7 +289,7 @@ const LANGS = {
 for (const id of ['s-lang', 'nm-l']) for (const [k, v] of Object.entries(LANGS)) { const o = document.createElement('option'); o.value = k; o.textContent = v.name; $(id).appendChild(o); }
 
 // ---------- settings ----------
-const S = {provs: ['g', 'g2'], readers: 2, lang: 'en', smart: '', email: '', font: 'Cairo', scale: 100, art: false};
+const S = {provs: ['g', 'g2'], readers: 2, lang: 'en', smart: '', email: '', font: 'Cairo', scale: 100, art: false, store: 'layer'};
 try { Object.assign(S, JSON.parse(localStorage.getItem('mt-set') || '{}')); } catch (e) {}
 if (!Array.isArray(S.provs) || !S.provs.length) S.provs = ['g', 'g2'];
 const saveS = () => { try { localStorage.setItem('mt-set', JSON.stringify(S)); } catch (e) {} };
@@ -346,6 +349,8 @@ $('s-email').value = S.email; $('s-font').value = S.font;
 $('s-scale').value = S.scale; $('s-sc-v').textContent = S.scale + '%'; $('s-art').checked = S.art;
 $('s-email').onchange = e => { S.email = e.target.value.trim(); saveS(); };
 $('s-art').onchange = e => { S.art = e.target.checked; saveS(); };
+$('s-store').value = S.store === 'full' ? 'full' : 'layer';
+$('s-store').onchange = e => { S.store = e.target.value; saveS(); convertStore(); };
 $('s-font').onchange = e => { S.font = e.target.value; saveS(); rerenderOpen(); };
 $('s-scale').oninput = e => { $('s-sc-v').textContent = e.target.value + '%'; };
 $('s-scale').onchange = e => { S.scale = +e.target.value; saveS(); rerenderOpen(); };
@@ -533,10 +538,10 @@ function updateChHead(c) {
 function addFig(p) {
   const fig = document.createElement('figure');
   fig.className = 'pg';
-  fig.innerHTML = '<div class="im"><img alt=""><span class="st"></span></div><figcaption><span class="nm"></span>' +
+  fig.innerHTML = '<div class="im"><img alt=""><img class="lay" alt="" hidden><span class="st"></span></div><figcaption><span class="nm"></span>' +
     '<button data-a="orig">الأصل</button><button data-a="save">حفظ</button><button data-a="redo">ترجم من جديد</button><button data-a="del">حذف</button></figcaption>';
   fig.querySelector('.nm').textContent = (p.idx + 1) + ' · ' + p.name;
-  const f = {fig, img: fig.querySelector('img'), st: fig.querySelector('.st'), url: null, orig: false};
+  const f = {fig, img: fig.querySelector('img'), lay: fig.querySelector('.lay'), st: fig.querySelector('.st'), url: null, lurl: null, orig: false};
   figs.set(p.id, f);
   paintFig(p);
   f.img.onclick = async e => {
@@ -552,7 +557,7 @@ function addFig(p) {
     const cur = await DB.get('pages', p.id);
     if (!cur) return;
     if (a === 'orig') { f.orig = !f.orig; e.target.textContent = f.orig ? 'المترجم' : 'الأصل'; paintFig(cur); }
-    if (a === 'save' && cur.out) download(cur.out, outName(cur));
+    if (a === 'save') { const o = await getOut(cur); if (o) download(o, outName(cur)); }
     if (a === 'redo') { redoPages([cur], true); status('ترجمة هذي الصفحة صارت أول شي في الدور ✓'); }
     if (a === 'del') {
       if (!e.target.dataset.sure) { e.target.dataset.sure = '1'; e.target.textContent = 'متأكد؟'; return; }
@@ -565,8 +570,13 @@ function paintFig(p) {
   const f = figs.get(p.id);
   if (!f) return;
   if (f.url) URL.revokeObjectURL(f.url);
+  if (f.lurl) { URL.revokeObjectURL(f.lurl); f.lurl = null; }
   f.url = URL.createObjectURL(!f.orig && p.out ? p.out : p.orig);
   f.img.src = f.url;
+  // layer mode: the original underneath, the translated bubbles on top (the "الأصل" button just hides them)
+  const lay = !f.orig && !p.out && p.layer;
+  if (lay) { f.lurl = URL.createObjectURL(p.layer); f.lay.src = f.lurl; }
+  f.lay.hidden = !lay;
   const run = current.has(p.id);
   f.st.textContent = p.done ? (p.err ? 'تمت، وفيه فقاعات ما انترجمت' : 'تمت ✓ ' + (p.bubbles ? p.bubbles.length : 0) + ' فقاعة') : p.err ? 'خطأ: ' + p.err : run ? (current.get(p.id) || 'يشتغل…') : 'بالانتظار';
   f.st.className = 'st' + (p.done && !p.err ? ' ok' : p.err ? ' err' : '');
@@ -1022,9 +1032,9 @@ async function finishPage(p) {
     const bad = p.bubbles.filter(b => b.err);
     if (bad.length === p.bubbles.length) throw new Error(bad[0].err);
     p.err = bad.length ? bad.length + ' فقاعة ما انترجمت' : null;
-    p.out = await render(p);
+    await renderInto(p);
   } else {
-    p.out = null; p.err = null;
+    p.out = null; p.layer = null; p.err = null;
   }
   p.done = true;
   await savePage(p);
@@ -1528,6 +1538,72 @@ async function render(p) {
   return toBlob(c);
 }
 
+// draw the translation and keep it the way the settings say: a whole translated page, or only a see-through
+// layer with the changed pixels (the bubbles), laid over the original when shown, which needs far less room
+async function renderInto(p, mode = S.store) {
+  if (mode === 'full') { p.out = await render(p); p.layer = null; return; }
+  const f = FONTS[S.font] || FONTS.Cairo;
+  try { await document.fonts.load(f.replace('#', '40'), 'مرحبا'); } catch (e) {}
+  const bmp = await createImageBitmap(p.orig);
+  const c = canvasOf(bmp.width, bmp.height), g = c.getContext('2d', {willReadFrequently: true});
+  g.drawImage(bmp, 0, 0);
+  bmp.close && bmp.close();
+  const before = g.getImageData(0, 0, c.width, c.height).data;
+  for (const b of p.bubbles) if (b.on && b.ar) drawBubble(g, b, f);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data, W = c.width, H = c.height;
+  // keep the changed pixels plus a margin around them: on the phone the page is shrunk, and a layer that
+  // stops right at each erased letter would blend with the letter underneath and leave a grey ghost of it
+  const ch = new Uint8Array(W * H);
+  for (let i = 0, j = 0; j < ch.length; i += 4, j++) ch[j] = d[i] !== before[i] || d[i + 1] !== before[i + 1] || d[i + 2] !== before[i + 2] ? 1 : 0;
+  const r = Math.max(4, Math.ceil(W / 250)), tmp = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) { let last = -1e9; for (let x = 0; x < W; x++) { if (ch[y * W + x]) last = x; if (x - last <= r) tmp[y * W + x] = 1; }
+    last = 1e9; for (let x = W - 1; x >= 0; x--) { if (ch[y * W + x]) last = x; if (last - x <= r) tmp[y * W + x] = 1; } }
+  ch.fill(0);
+  for (let x = 0; x < W; x++) { let last = -1e9; for (let y = 0; y < H; y++) { if (tmp[y * W + x]) last = y; if (y - last <= r) ch[y * W + x] = 1; }
+    last = 1e9; for (let y = H - 1; y >= 0; y--) { if (tmp[y * W + x]) last = y; if (last - y <= r) ch[y * W + x] = 1; } }
+  for (let j = 0; j < ch.length; j++) if (!ch[j]) d[j * 4 + 3] = 0;   // untouched: let the original show
+  g.putImageData(im, 0, 0);
+  p.layer = await toBlob(c, 'image/png');
+  p.out = null;
+}
+// the finished page as one picture (for saving, ZIP and the app); null when nothing was translated
+async function getOut(p) {
+  if (p.out) return p.out;
+  if (!p.layer) return null;
+  const a = await createImageBitmap(p.orig), b = await createImageBitmap(p.layer);
+  const c = canvasOf(a.width, a.height), g = c.getContext('2d');
+  g.drawImage(a, 0, 0); g.drawImage(b, 0, 0);
+  a.close && a.close(); b.close && b.close();
+  return toBlob(c);
+}
+// pages saved the other way get switched over in the background, a page at a time (no new translation:
+// the bubbles are drawn again from what is saved)
+let converting = false;
+async function convertStore() {
+  if (converting) return;
+  converting = true;
+  const want = S.store === 'full' ? 'full' : 'layer';
+  try {
+    const ids = (await DB.all('pages')).filter(p => p.done && (want === 'layer' ? p.out && !p.layer : p.layer && !p.out)).map(p => p.id);
+    let i = 0;
+    for (const id of ids) {
+      if ((S.store === 'full' ? 'full' : 'layer') !== want) break;   // the setting changed again: the next run takes over
+      await locked(async () => {
+        const p = await DB.get('pages', id);
+        if (!p || !p.done || current.has(id)) return;
+        if (want === 'layer' && p.out && p.bubbles && p.bubbles.length) await renderInto(p, 'layer');
+        else if (want === 'full' && p.layer) { p.out = await getOut(p); p.layer = null; }
+        else return;
+        await DB.put('pages', p);
+        if (openCh === p.ch) paintFig(p);
+      });
+      i++;
+      if (i % 5 === 0 || i === ids.length) status('أحوّل الصفحات المحفوظة لطريقة الحفظ الجديدة ' + i + ' من ' + ids.length, i / ids.length);
+    }
+  } finally { converting = false; }
+  if ((S.store === 'full' ? 'full' : 'layer') !== want) convertStore();
+}
+
 // clear the old text without touching the bubble outline or the artwork: start from the light gaps between the letters,
 // spread through the light inside of the bubble, then also clear everything that area fully surrounds (the letters, dots, dashes)
 function eraseText(g, b) {
@@ -1655,7 +1731,7 @@ async function rerenderOpen() {
   for (let i = 0; i < ps.length; i++) {
     if (openCh !== id) return;
     status('أعيد رسم الصفحات بالخط الجديد ' + (i + 1) + ' من ' + ps.length, (i + 1) / ps.length);
-    ps[i].out = await render(ps[i]);
+    await renderInto(ps[i]);
     ps[i]._wasDone = true;
     await savePage(ps[i]);
   }
@@ -1677,7 +1753,7 @@ async function redoNow(ps) {
   for (const p of ps) {
     const c = await DB.get('chapters', p.ch);
     if (p.done && c) { c.done = Math.max(0, c.done - 1); await DB.put('chapters', c); }
-    Object.assign(p, {done: false, out: null, bubbles: null, err: null});
+    Object.assign(p, {done: false, out: null, layer: null, bubbles: null, err: null});
     await DB.put('pages', p);
     if (openCh === p.ch) paintFig(p);
   }
@@ -1703,7 +1779,7 @@ async function openEditor(pid, e) {
   $('ed').showModal();
   return true;
 }
-const saveEdit = async () => { edP.out = await render(edP); edP._wasDone = true; await savePage(edP); };
+const saveEdit = async () => { await renderInto(edP); edP._wasDone = true; await savePage(edP); };
 $('ed-x').onclick = () => $('ed').close();
 $('ed-save').onclick = async () => { edB.ar = $('ed-ar').value.trim(); edB.err = null; edB.on = true; $('ed').close(); await saveEdit(); };
 $('ed-off').onclick = async () => { edB.on = !edB.on; $('ed').close(); await saveEdit(); };
@@ -1782,7 +1858,7 @@ $('ch-zip').onclick = async () => {
     const c = await DB.get('chapters', openCh);
     const ps = (await DB.pagesOf(openCh)).sort((a, b) => a.idx - b.idx);
     const z = new JSZip();
-    for (const p of ps) z.file(outName(p), p.out || p.orig);
+    for (const p of ps) z.file(outName(p), (await getOut(p)) || p.orig);
     const blob = await z.generateAsync({type: 'blob'}, m => status('أجهّز ملف ZIP ' + Math.round(m.percent) + '%', m.percent / 100));
     download(blob, safe(chName(c)) + '.zip');
     status('تم ✓ تلقاه في التنزيلات.', 1);
@@ -1803,10 +1879,11 @@ $('bk-out').onclick = async () => {
       if (cover) z.file('cover/' + c.id, cover);
       const ps = await DB.pagesOf(c.id);
       for (const p of ps) {
-        const {orig, out, ...m} = p;
+        const {orig, out, layer, ...m} = p;
         meta.pages.push(m);
         z.file('orig/' + p.id.replace(':', '_'), orig);
         if (out) z.file('out/' + p.id.replace(':', '_'), out);
+        if (layer) z.file('layer/' + p.id.replace(':', '_'), layer);
       }
     }
     z.file('library.json', JSON.stringify(meta));
@@ -1832,13 +1909,14 @@ $('bk-file').onchange = async e => {
     let i = 0;
     for (const p of meta.pages) {
       const k = p.id.replace(':', '_');
-      const o = z.file('orig/' + k), u = z.file('out/' + k);
+      const o = z.file('orig/' + k), u = z.file('out/' + k), ly = z.file('layer/' + k);
       if (!o) continue;
-      await DB.put('pages', {...p, orig: await o.async('blob'), out: u ? await u.async('blob') : null});
+      await DB.put('pages', {...p, orig: await o.async('blob'), out: u ? await u.async('blob') : null, layer: ly ? await ly.async('blob') : null});
       status('أسترجع المكتبة ' + (++i) + ' من ' + meta.pages.length, i / meta.pages.length);
     }
     status('تم ✓ رجعت المكتبة.', 1);
     drawLibrary();
+    convertStore();
   } catch (err) { status('هذا الملف مو نسخة احتياطية صالحة: ' + err.message, 0); }
 };
 
@@ -1874,6 +1952,7 @@ $('demo').onclick = async () => {
 //   getPage(i)       -> the page i (0 = first) as a data: URL (image)
 // and these, which the page calls when it has news (each one is optional):
 //   pageDone(i, dataUrl)   a translated page, as a JPEG data: URL
+//   pageLayer(i, dataUrl)  only the translated bubbles as a see-through PNG, to lay over the original (sent before pageDone)
 //   pageFailed(i, reason)  a page that could not be translated (the app keeps the original)
 //   progress(done, total)  after every page
 //   finished(total)        when every page is done
@@ -1883,15 +1962,25 @@ let brCh = null;
 const bridgeCall = (fn, ...a) => { try { if (BR && typeof BR[fn] === 'function') BR[fn](...a); } catch (e) {} };
 const toDataURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 async function bridgeSend(p, c, quiet) {
-  if (p.out) {
-    // a JPEG keeps the hand-over light; a PNG page from a webtoon can be several MB
-    const bmp = await createImageBitmap(p.out), cv = canvasOf(bmp.width, bmp.height);
+  const full = await getOut(p);
+  if (full) {
+    // the see-through bubble layer (PNG), when the app keeps pages that way
+    if (p.layer && BR && typeof BR.pageLayer === 'function') bridgeCall('pageLayer', p.idx, await toDataURL(p.layer));
+    // the whole page as a JPEG, which keeps the hand-over light; a PNG page from a webtoon can be several MB
+    const bmp = await createImageBitmap(full), cv = canvasOf(bmp.width, bmp.height);
     cv.getContext('2d').drawImage(bmp, 0, 0); bmp.close && bmp.close();
     bridgeCall('pageDone', p.idx, await toDataURL(await toBlob(cv, 'image/jpeg', 0.9)));
   } else bridgeCall('pageFailed', p.idx, p.err || 'ما انترجمت');
   if (quiet) return;
   bridgeCall('progress', c.done, c.total);
-  if (c.done >= c.total) bridgeCall('finished', c.total);
+  if (c.done >= c.total) bridgeDone(c);
+}
+// the app now holds the whole chapter: drop the tool's own copy so the chapter isn't stored twice on the phone
+async function bridgeDone(c) {
+  bridgeCall('finished', c.total);
+  await locked(() => DB.delChapter(c.id));
+  brCh = null;
+  status('سلّمت الفصل كامل للتطبيق ✓', 1);
 }
 async function bridgeStart() {
   const info = JSON.parse(BR.getInfo());
@@ -1915,7 +2004,7 @@ async function bridgeStart() {
   brCh = c.id;
   for (const p of (await DB.pagesOf(c.id)).sort((a, b) => a.idx - b.idx)) if (p.done) await bridgeSend(p, c, true);
   bridgeCall('progress', c.done, c.total);
-  if (c.done >= c.total) bridgeCall('finished', c.total);
+  if (c.done >= c.total) return bridgeDone(c);
   await enqueue(c.id);
   bump(c.id);
   location.hash = 'ch-' + c.id;
@@ -1930,6 +2019,7 @@ smUI();
     const chs = await DB.all('chapters');
     for (const c of chs.sort((a, b) => a.created - b.created)) if (c.done < c.total) await enqueue(c.id);
   } catch (e) { status('المتصفح ما سمح بالحفظ المحلي: ' + e.message); }
+  convertStore();
   if (BR) bridgeStart().catch(e => { status('ما قدرت أستلم الفصل من التطبيق: ' + e.message); bridgeCall('failed', e.message); });
 })();
 }
