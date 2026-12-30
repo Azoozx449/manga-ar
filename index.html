@@ -79,7 +79,16 @@ details.set summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44p
 fieldset{border:1px solid var(--line);border-radius:10px;padding:6px 12px 10px;margin:0}
 legend{font-size:14px;color:var(--dim);padding:0 6px}
 .hint{color:var(--dim);font-size:13px;margin:6px 0}
-#sm-box{display:grid;gap:8px;margin-top:8px}
+#sm-form{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
+#sm-list{list-style:none;margin:6px 0;padding:0;display:grid;gap:8px}
+#sm-list li{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px}
+#sm-list .n{width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+#sm-list .t{flex:1;min-width:0;cursor:pointer}
+#sm-list .t b{display:block;font-weight:500;font-size:15px}
+#sm-list .t span{display:block;color:var(--dim);font-size:12px;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sm-list button{min-height:40px;min-width:40px;padding:4px 8px}
+#sm-list button:disabled{opacity:.3}
+.sm-btns{display:flex;gap:8px;flex-wrap:wrap}
 .ch .bump{flex:none;padding:6px 10px;min-height:44px;font-size:13px;border-color:var(--acc);color:var(--acc)}
 input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .empty{color:var(--dim);text-align:center;padding:20px 10px}
@@ -107,19 +116,22 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 </fieldset>
 <fieldset>
 <legend>الترجمة الذكية (تحتاج مفتاح، وتعطي ترجمة أحسن بوضوح)</legend>
+<p class="hint">يشتغل الأول، ولو وصل حده أو تعطل ينتقل للي تحته. ولو كلها وقفت تكمل الصفحات بالمجانية. المفاتيح تنحفظ في جوالك بس، وما تدخل في النسخة الاحتياطية.</p>
+<ol id="sm-list"></ol>
+<button id="sm-add" type="button">＋ أضف ترجمة ذكية</button>
+<div id="sm-form" hidden>
 <label>الخدمة
 <select id="sm-p">
-<option value="">بدون (المجانية بس)</option>
 <option value="gemini">Gemini من قوقل</option>
+<option value="openrouter">OpenRouter (فيه موديلات مجانية)</option>
 <option value="openai">OpenAI</option>
 <option value="claude">Claude</option>
 </select></label>
-<div id="sm-box" hidden>
 <label>المفتاح (API key)<input id="sm-key" type="password" autocomplete="off" spellcheck="false" dir="ltr"></label>
-<label>مفتاح ثاني (اختياري): يكمل الشغل لما الأول يوصل حده<input id="sm-key2" type="password" autocomplete="off" spellcheck="false" dir="ltr"></label>
 <label>النموذج<input id="sm-model" type="text" autocomplete="off" spellcheck="false" dir="ltr"></label>
+<label>اسم يميّزه (اختياري)<input id="sm-note" type="text" autocomplete="off" placeholder="مثلًا: حساب قوقل الثاني"></label>
 <p class="hint" id="sm-hint"></p>
-<button id="sm-test" type="button">جرّب المفتاح</button>
+<div class="sm-btns"><button id="sm-test" type="button">جرّب</button><button id="sm-save" type="button">احفظ</button><button id="sm-cancel" type="button">إلغاء</button></div>
 <p class="hint" id="sm-res" aria-live="polite"></p>
 </div>
 </fieldset>
@@ -301,44 +313,93 @@ const provChange = () => {
 };
 PKEYS.forEach(k => { $('pv-' + k).onchange = provChange; });
 $('s-readers').value = String(S.readers);
-// smart translation: keys live only in this phone's browser, apart from the library and its backups
-let K = {};
-try { K = JSON.parse(localStorage.getItem('mt-keys') || '{}'); } catch (e) {}
-const saveK = () => { try { localStorage.setItem('mt-keys', JSON.stringify(K)); } catch (e) {} };
-const smUI = () => {
-  const k = $('sm-p').value;
-  $('sm-box').hidden = !k;
-  $('sm-res').textContent = '';
-  if (!k) return;
-  const P = SMART[k];
-  $('sm-key').value = (K[k] && K[k].key) || '';
-  $('sm-key2').value = (K[k] && K[k].key2) || '';
-  $('sm-model').value = (K[k] && K[k].model) || P.model;
-  $('sm-hint').textContent = P.hint + '. المفتاح ينحفظ في جوالك بس، وما يدخل في النسخة الاحتياطية.';
-};
-const smSave = () => {
-  const k = $('sm-p').value;
-  if (!k) return;
-  K[k] = {key: $('sm-key').value.trim(), key2: $('sm-key2').value.trim(), model: $('sm-model').value.trim() || SMART[k].model};
-  saveK(); smartFails = 0;
-};
-$('sm-p').onchange = () => { S.smart = $('sm-p').value; saveS(); smartFails = 0; smUI(); };
-$('sm-key').onchange = smSave; $('sm-key2').onchange = smSave; $('sm-model').onchange = smSave;
-$('sm-test').onclick = async () => {
-  smSave();
-  const k = S.smart, P = SMART[k], cfg = K[k] || {};
-  const keys = [['المفتاح الأول', cfg.key], ['المفتاح الثاني', cfg.key2]].filter(x => x[1]);
-  if (!keys.length) { $('sm-res').textContent = 'حط المفتاح أول.'; return; }
-  $('sm-test').disabled = true; $('sm-res').textContent = 'أجرّب…';
-  const res = [];
-  for (const [name, key] of keys) {
-    try {
-      const arr = parseList(await P.call(key, cfg.model, PROMPT('en', ["Hey! Don't touch that!", 'Spare me the lecture.'])));
-      res.push(name + ': شغال ✓  ' + arr.join(' / '));
-    } catch (err) { res.push(name + ': ما اشتغل، ' + err.message); }
+// smart translation: an ordered list of services; the first one that works translates the page.
+// Keys live only in this phone's browser, apart from the library and its backups.
+let SM = null;
+try { SM = JSON.parse(localStorage.getItem('mt-smart') || 'null'); } catch (e) {}
+const saveSM = () => { try { localStorage.setItem('mt-smart', JSON.stringify(SM)); } catch (e) {} };
+const smId = () => Math.random().toString(36).slice(2, 10);
+if (!Array.isArray(SM)) {
+  // first run with the list: bring over the keys saved the old way (one service, a key and a second key)
+  SM = [];
+  let K = {};
+  try { K = JSON.parse(localStorage.getItem('mt-keys') || '{}'); } catch (e) {}
+  const order = [S.smart, ...Object.keys(K).filter(k => k !== S.smart)];
+  for (const k of order) {
+    const c = K[k];
+    if (!c) continue;
+    if (c.key) SM.push({id: smId(), p: k, key: c.key, model: c.model || '', note: ''});
+    if (c.key2) SM.push({id: smId(), p: k, key: c.key2, model: c.model || '', note: 'المفتاح الثاني'});
   }
-  $('sm-res').textContent = res.join('\n');
-  $('sm-res').style.whiteSpace = 'pre-line';
+  saveSM();
+}
+const mask = k => k.length > 10 ? k.slice(0, 5) + '••••' + k.slice(-3) : '••••';
+let smEdit = null;
+function paintSM() {
+  const ol = $('sm-list');
+  ol.textContent = '';
+  SM.forEach((e, i) => {
+    const P = SMART[e.p];
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="n"></span><div class="t"><b></b><span></span></div>' +
+      '<button type="button" data-a="up" aria-label="فوق">▲</button><button type="button" data-a="down" aria-label="تحت">▼</button><button type="button" data-a="del" aria-label="احذف">✕</button>';
+    li.querySelector('.n').textContent = i + 1;
+    li.querySelector('b').textContent = (P ? P.name : e.p) + (e.note ? ' · ' + e.note : '');
+    li.querySelector('.t span').textContent = mask(e.key) + ' · ' + (e.model || (P && P.model) || '');
+    li.querySelector('[data-a=up]').disabled = i === 0;
+    li.querySelector('[data-a=down]').disabled = i === SM.length - 1;
+    li.querySelector('.t').onclick = () => smOpen(e);
+    li.onclick = ev => {
+      const a = ev.target.dataset && ev.target.dataset.a;
+      if (!a) return;
+      if (a === 'del') {
+        if (!ev.target.dataset.sure) { ev.target.dataset.sure = '1'; ev.target.textContent = 'متأكد؟'; return; }
+        SM.splice(i, 1);
+      } else {
+        const j = a === 'up' ? i - 1 : i + 1;
+        [SM[i], SM[j]] = [SM[j], SM[i]];
+      }
+      saveSM(); smartFails = 0; paintSM();
+    };
+    ol.appendChild(li);
+  });
+}
+function smHint() {
+  const P = SMART[$('sm-p').value];
+  $('sm-model').placeholder = P.model;
+  $('sm-hint').textContent = P.hint;
+}
+function smOpen(e) {
+  smEdit = e || null;
+  $('sm-p').value = e ? e.p : 'gemini';
+  $('sm-key').value = e ? e.key : '';
+  $('sm-model').value = e ? e.model : '';
+  $('sm-note').value = e ? e.note || '' : '';
+  $('sm-res').textContent = '';
+  smHint();
+  $('sm-form').hidden = false;
+  $('sm-add').hidden = true;
+}
+const smClose = () => { $('sm-form').hidden = true; $('sm-add').hidden = false; smEdit = null; };
+$('sm-add').onclick = () => smOpen(null);
+$('sm-cancel').onclick = smClose;
+$('sm-p').onchange = () => { $('sm-model').value = ''; smHint(); };
+$('sm-save').onclick = () => {
+  const key = $('sm-key').value.trim();
+  if (!key) { $('sm-res').textContent = 'حط المفتاح أول.'; return; }
+  const v = {p: $('sm-p').value, key, model: $('sm-model').value.trim(), note: $('sm-note').value.trim()};
+  if (smEdit) { Object.assign(smEdit, v); delete spent[smEdit.id]; }
+  else SM.push({id: smId(), ...v});
+  saveSM(); smartFails = 0; smClose(); paintSM();
+};
+$('sm-test').onclick = async () => {
+  const P = SMART[$('sm-p').value], key = $('sm-key').value.trim();
+  if (!key) { $('sm-res').textContent = 'حط المفتاح أول.'; return; }
+  $('sm-test').disabled = true; $('sm-res').textContent = 'أجرّب…';
+  try {
+    const arr = parseList(await P.call(key, $('sm-model').value.trim() || P.model, PROMPT('en', ["Hey! Don't touch that!", 'Spare me the lecture.'])));
+    $('sm-res').textContent = 'شغال ✓  ' + arr.join(' / ');
+  } catch (err) { $('sm-res').textContent = 'ما اشتغل: ' + err.message; }
   $('sm-test').disabled = false;
 };
 if (!LANGS[S.lang]) S.lang = 'en';
@@ -1026,7 +1087,7 @@ function blocksOf(comps, f, bubbleOf) {
 async function finishPage(p) {
   p._wasDone = p.done;
   if (p.bubbles.length) {
-    setPageSt(p, 'النص جاهز، أترجم ' + p.bubbles.length + ' فقاعة' + (S.smart && K[S.smart] && (K[S.smart].key || K[S.smart].key2) && smartFails < 3 ? ' (ذكي)…' : '…'));
+    setPageSt(p, 'النص جاهز، أترجم ' + p.bubbles.length + ' فقاعة' + (liveSM().length && smartFails < 3 ? ' (ذكي)…' : '…'));
     await smartTranslate(p.bubbles, p.lang);
     await translateAll(p.bubbles, p.lang);
     const bad = p.bubbles.filter(b => b.err);
@@ -1395,7 +1456,7 @@ const PROV = {
 const errMsg = (st, m) => st === 401 || st === 403 || /api key/i.test(m || '') ? 'المفتاح غلط أو ما له صلاحية'
   : st === 429 ? 'وصلت الحد أو خلص الرصيد' : st === 404 ? 'اسم النموذج غلط أو موقوف' : (m || 'خطأ ' + st);
 const SMART = {
-  gemini: {model: 'gemini-3.8-flash', hint: 'المفتاح من aistudio.google.com، وفيه استخدام مجاني بحد يومي',
+  gemini: {name: 'Gemini', model: 'gemini-3.8-flash', hint: 'المفتاح من aistudio.google.com، وفيه استخدام مجاني بحد يومي. الحد يتحسب على المشروع، فالمفتاح الثاني يكون من مشروع ثاني أو حساب قوقل ثاني',
     async call(key, model, prompt) {
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
         method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -1404,7 +1465,7 @@ const SMART = {
       if (!r.ok) throw Object.assign(new Error(errMsg(r.status, j.error && j.error.message)), {status: r.status});
       return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || '').join('');
     }},
-  openai: {model: 'gpt-5-mini', hint: 'المفتاح من platform.openai.com، ويحتاج رصيد مشحون',
+  openai: {name: 'OpenAI', model: 'gpt-5-mini', hint: 'المفتاح من platform.openai.com، ويحتاج رصيد مشحون',
     async call(key, model, prompt) {
       const r = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key},
@@ -1413,7 +1474,16 @@ const SMART = {
       if (!r.ok) throw Object.assign(new Error(errMsg(r.status, j.error && j.error.message)), {status: r.status});
       return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     }},
-  claude: {model: 'claude-haiku-5-5', hint: 'المفتاح من console.anthropic.com، ويحتاج رصيد مشحون',
+  openrouter: {name: 'OpenRouter', model: 'openrouter/free', hint: 'المفتاح من openrouter.ai/keys. الموديل openrouter/free يختار موديل مجاني لحاله، وله حد من الطلبات في اليوم. وتقدر تكتب أي موديل من موقعهم',
+    async call(key, model, prompt) {
+      const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, 'X-Title': 'Manga AR'},
+        body: JSON.stringify({model, messages: [{role: 'user', content: prompt}]})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(errMsg(r.status, j.error && j.error.message)), {status: r.status});
+      return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    }},
+  claude: {name: 'Claude', model: 'claude-haiku-5-5', hint: 'المفتاح من console.anthropic.com، ويحتاج رصيد مشحون',
     async call(key, model, prompt) {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST', headers: {'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'},
@@ -1438,44 +1508,50 @@ function parseList(txt) {
 }
 let smartActive = 0, smartFails = 0;
 const smartWait = [];
-// a key that hit its limit rests 15 minutes; meanwhile the other key carries the work
+// a service that hit its limit (or refused its key) rests 15 minutes; meanwhile the next one in the list carries the work
 const spent = {};
-const liveKeys = cfg => [cfg.key, cfg.key2].filter(x => x && !(spent[x] && Date.now() - spent[x] < 15 * 60000));
+const liveSM = () => SM.filter(e => SMART[e.p] && e.key && !(spent[e.id] && Date.now() - spent[e.id] < 15 * 60000));
+const smName = e => SMART[e.p].name + (e.note ? ' (' + e.note + ')' : '');
 // fills b.ar for the bubbles it manages; anything left empty is finished by the free services
 async function smartTranslate(items, lang) {
-  const k = S.smart, P = SMART[k], cfg = K[k] || {};
-  if (!P || !liveKeys(cfg).length || smartFails >= 3) return;
+  if (!liveSM().length || smartFails >= 3) return;
   const todo = items.filter(b => !b.skip && (!b.ar || b.err));
   if (!todo.length) return;
   while (smartActive >= 2) await new Promise(r => smartWait.push(r));
   smartActive++;
   try {
     const src = todo.map(b => b.src);
-    let txt, last;
-    for (const key of liveKeys(cfg)) {
-      try { txt = await P.call(key, cfg.model || P.model, PROMPT(LANGS[lang] ? lang : 'en', src)); break; }
-      catch (err) {
+    let arr = null, used = null, last = null, limited = 0, tried = 0;
+    const order = liveSM();
+    for (const e of order) {
+      tried++;
+      try {
+        const a = parseList(await SMART[e.p].call(e.key, e.model || SMART[e.p].model, PROMPT(LANGS[lang] ? lang : 'en', src)));
+        if (a.length !== src.length) throw new Error('رجّع عدد ترجمات غير عدد الفقاعات');
+        arr = a; used = e; break;
+      } catch (err) {
         last = err;
-        if (err.status !== 429) throw err;
-        spent[key] = Date.now();
-        if (liveKeys(cfg).length) status('مفتاح وصل حده، كملت بالمفتاح الثاني ✓');
+        // out of quota, no credit, or the key was refused: rest it and go on down the list
+        if ([401, 402, 403, 429].includes(err.status)) { spent[e.id] = Date.now(); if (err.status === 429 || err.status === 402) limited++; }
+        const next = order[order.indexOf(e) + 1];
+        if (next) status(smName(e) + ': ' + err.message + '. كملت بـ' + smName(next) + ' ✓');
       }
     }
-    if (txt === undefined) throw last || new Error('ما فيه مفتاح شغال');
-    const arr = parseList(txt);
-    if (arr.length !== src.length) throw new Error('رجّع عدد ترجمات غير عدد الفقاعات');
+    if (!arr) {
+      if (tried && limited === tried) {   // every service is at its limit: rest, don't count it as broken
+        status('كل الترجمات الذكية وصلت حدها. الصفحات تكمل بالمجانية، والذكية ترجع تلقائيًا بعد ربع ساعة.');
+        return;
+      }
+      throw last || new Error('ما فيه خدمة شغالة');
+    }
     todo.forEach((b, i) => {
-      if (arr[i]) { b.ar = arr[i]; b.err = null; b.by = k; }
+      if (arr[i]) { b.ar = arr[i]; b.err = null; b.by = used.p; }
       else if (arr[i] === '') { b.skip = true; b.on = false; b.ar = ''; b.err = null; }   // the model says it's noise: leave the page as drawn
     });
     smartFails = 0;
   } catch (err) {
-    if (err.status === 429 && !liveKeys(cfg).length) {   // every key is at its limit: rest, don't count it as broken
-      status('كل المفاتيح وصلت حدها. الصفحات تكمل بالمجانية، والذكية ترجع تلقائيًا بعد ربع ساعة.');
-      return;
-    }
     smartFails++;
-    status('الترجمة الذكية: ' + err.message + (smartFails >= 3 ? '. وقفتها لين تعدّل الإعدادات، والباقي يكمل بالمجانية.' : '. هذي الصفحة كملت بالمجانية.'));
+    status('الترجمة الذكية: ' + err.message + (smartFails >= 3 ? '. وقفتها لين تعدّل القائمة، والباقي يكمل بالمجانية.' : '. هذي الصفحة كملت بالمجانية.'));
   } finally {
     smartActive--;
     const n = smartWait.shift(); if (n) n();
@@ -2011,8 +2087,7 @@ async function bridgeStart() {
 }
 
 // ---------- start: open the right view and finish anything left half-done ----------
-$('sm-p').value = SMART[S.smart] ? S.smart : '';
-smUI();
+paintSM();
 (async () => {
   route();
   try {
