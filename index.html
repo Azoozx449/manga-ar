@@ -829,6 +829,7 @@ async function savePageNow(p) {
   c.updated = Date.now();
   await DB.put('chapters', c);
   if (openCh === p.ch) { paintFig(p); updateChHead(c); }
+  if (brCh && p.ch === brCh && p.done && !wasDone) bridgeSend(p, c);
 }
 
 // ---------- OCR ----------
@@ -853,12 +854,17 @@ async function ocrPage(p, w) {
     const found = [];
     const take = (data, regs, tag) => {
       for (const ln of linesOf(data)) {
-        // the light-text pass skips lines the normal pass already has
-        if (tag && found.some(f => Math.min(f.x1, ln.x1) - Math.max(f.x0, ln.x0) > 0 && Math.min(f.y1, ln.y1) - Math.max(f.y0, ln.y0) > (ln.y1 - ln.y0) * 0.4)) continue;
+        // where two passes read the same spot, keep the clearer read (the normal pass can catch scraps of
+        // white letters and would otherwise block the flipped pass from reading the whole line)
+        const ovl = f => Math.min(f.x1, ln.x1) - Math.max(f.x0, ln.x0) > 0 && Math.min(f.y1, ln.y1) - Math.max(f.y0, ln.y0) > Math.min(ln.y1 - ln.y0, f.y1 - f.y0) * 0.4;
+        const clash = found.filter(ovl);
+        if (clash.some(f => f.conf >= ln.conf)) continue;
+        for (const f of clash) { found.splice(found.indexOf(f), 1); const k = lines.indexOf(f.L); if (k >= 0) lines.splice(k, 1); }
         found.push(ln);
         const r = regs.pick(ln.x0, ln.y0, ln.x1, ln.y1), bx = regs.box(r);
         const L = {x: ln.x0 / s, y: ln.y0 / s + y0, w: (ln.x1 - ln.x0) / s, h: (ln.y1 - ln.y0) / s, text: ln.text, conf: ln.conf,
           reg: r ? chunk * 1e7 + tag * 5e6 + r : 0, cb: bx ? {x: bx.x0 / s, y: y0 + bx.y0 / s, w: (bx.x1 - bx.x0) / s, h: (bx.y1 - bx.y0) / s} : null};
+        ln.L = L;
         const cy = L.y + L.h / 2;
         if (cy >= lo && cy < hi) lines.push(L);
       }
@@ -1862,6 +1868,59 @@ $('demo').onclick = async () => {
   intake([new File([await toBlob(c, 'image/png')], 'demo-page.png', {type: 'image/png'})]);
 };
 
+// ---------- bridge: the chapter-saver app hands a chapter over and gets each translated page back ----------
+// The app opens this page with ?bridge=1 and gives it an object named MangaBridge:
+//   getInfo()        -> JSON {key, series, chapter, lang, count}   (key: the same for the same chapter every time)
+//   getPage(i)       -> the page i (0 = first) as a data: URL (image)
+// and these, which the page calls when it has news (each one is optional):
+//   pageDone(i, dataUrl)   a translated page, as a JPEG data: URL
+//   pageFailed(i, reason)  a page that could not be translated (the app keeps the original)
+//   progress(done, total)  after every page
+//   finished(total)        when every page is done
+//   failed(reason)         the chapter could not be taken in
+const BR = new URLSearchParams(location.search).has('bridge') && window.MangaBridge ? window.MangaBridge : null;
+let brCh = null;
+const bridgeCall = (fn, ...a) => { try { if (BR && typeof BR[fn] === 'function') BR[fn](...a); } catch (e) {} };
+const toDataURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+async function bridgeSend(p, c, quiet) {
+  if (p.out) {
+    // a JPEG keeps the hand-over light; a PNG page from a webtoon can be several MB
+    const bmp = await createImageBitmap(p.out), cv = canvasOf(bmp.width, bmp.height);
+    cv.getContext('2d').drawImage(bmp, 0, 0); bmp.close && bmp.close();
+    bridgeCall('pageDone', p.idx, await toDataURL(await toBlob(cv, 'image/jpeg', 0.9)));
+  } else bridgeCall('pageFailed', p.idx, p.err || 'ما انترجمت');
+  if (quiet) return;
+  bridgeCall('progress', c.done, c.total);
+  if (c.done >= c.total) bridgeCall('finished', c.total);
+}
+async function bridgeStart() {
+  const info = JSON.parse(BR.getInfo());
+  const n = info.count | 0;
+  if (!n) throw new Error('الفصل فاضي');
+  const key = String(info.key || (info.series + '|' + info.chapter));
+  const lang = LANGS[info.lang] ? info.lang : S.lang;
+  // the same chapter handed over again: reuse it, so pages already translated come straight back
+  let c = (await DB.all('chapters')).find(x => x.bridgeKey === key);
+  if (c && c.total !== n) { await DB.delChapter(c.id); c = null; }   // the chapter changed in the app: start it over
+  if (!c) {
+    c = {id: uid(), series: info.series || 'بدون اسم', chap: String(info.chapter || ''), lang, created: Date.now(), updated: Date.now(), total: n, done: 0, cover: null, bridgeKey: key};
+    for (let i = 0; i < n; i++) {
+      status('أستلم الصفحات من التطبيق… ' + (i + 1) + ' / ' + n);
+      const blob = await (await fetch(BR.getPage(i))).blob();
+      if (!c.cover) c.cover = blob;
+      await DB.put('pages', {id: c.id + ':' + uid(), ch: c.id, idx: i, name: 'p' + String(i + 1).padStart(4, '0') + '.jpg', orig: blob, out: null, bubbles: null, done: false, err: null, lang});
+    }
+    await DB.put('chapters', c);
+  }
+  brCh = c.id;
+  for (const p of (await DB.pagesOf(c.id)).sort((a, b) => a.idx - b.idx)) if (p.done) await bridgeSend(p, c, true);
+  bridgeCall('progress', c.done, c.total);
+  if (c.done >= c.total) bridgeCall('finished', c.total);
+  await enqueue(c.id);
+  bump(c.id);
+  location.hash = 'ch-' + c.id;
+}
+
 // ---------- start: open the right view and finish anything left half-done ----------
 $('sm-p').value = SMART[S.smart] ? S.smart : '';
 smUI();
@@ -1871,6 +1930,7 @@ smUI();
     const chs = await DB.all('chapters');
     for (const c of chs.sort((a, b) => a.created - b.created)) if (c.done < c.total) await enqueue(c.id);
   } catch (e) { status('المتصفح ما سمح بالحفظ المحلي: ' + e.message); }
+  if (BR) bridgeStart().catch(e => { status('ما قدرت أستلم الفصل من التطبيق: ' + e.message); bridgeCall('failed', e.message); });
 })();
 }
 </script>
