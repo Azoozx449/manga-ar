@@ -21,7 +21,7 @@ button.danger{border-color:#a33;color:#ff8a80}
 button:disabled{opacity:.45}
 .btn{display:flex;align-items:center;justify-content:center;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:700;text-align:center}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-select,input[type=text],input[type=email],textarea{background:#101217;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;width:100%}
+select,input[type=text],input[type=email],input[type=password],input[type=search],input[type=url],input[type=number],textarea{background:#101217;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;width:100%}
 .w{max-width:900px;margin:0 auto;padding:0 14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .row>*{flex:1 1 auto}
@@ -79,7 +79,15 @@ details.set summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44p
 fieldset{border:1px solid var(--line);border-radius:10px;padding:6px 12px 10px;margin:0}
 legend{font-size:14px;color:var(--dim);padding:0 6px}
 .hint{color:var(--dim);font-size:13px;margin:6px 0}
-#sm-form{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
+/* smart translation gets its own colour so it stands apart from the other settings */
+#sm-set{background:#1c1a2b;border-color:#4a3f86}
+#sm-set legend{color:#b9adf5}
+#sm-set #sm-list li{background:#232036;border-color:#3d3570}
+#sm-set #sm-list .n{background:#7c6be0}
+#sm-set #sm-add{border:1px dashed #7c6be0;color:#c9bfff;background:transparent}
+#sm-form{display:grid;gap:8px;margin-top:8px;padding:12px;background:#2a2546;border:1px solid #7c6be0;border-radius:12px}
+#sm-form select,#sm-form input{background:#15131f;border-color:#4a3f86}
+#sm-form #sm-save{background:#7c6be0;border-color:#7c6be0;color:#fff}
 #sm-list{list-style:none;margin:6px 0;padding:0;display:grid;gap:8px}
 #sm-list li{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px}
 #sm-list .n{width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
@@ -114,7 +122,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <label class="ck"><input type="checkbox" id="pv-mint"> MinT من ويكيبيديا (متوسطة، يحذف علامات الترقيم)</label>
 <label class="ck"><input type="checkbox" id="pv-mm"> MyMemory (أضعف، وله حد يومي)</label>
 </fieldset>
-<fieldset>
+<fieldset id="sm-set">
 <legend>الترجمة الذكية (تحتاج مفتاح، وتعطي ترجمة أحسن بوضوح)</legend>
 <p class="hint">يشتغل الأول، ولو وصل حده أو تعطل ينتقل للي تحته. ولو كلها وقفت تكمل الصفحات بالمجانية. المفاتيح تنحفظ في جوالك بس، وما تدخل في النسخة الاحتياطية.</p>
 <ol id="sm-list"></ol>
